@@ -1,0 +1,37 @@
+{
+  "name": "hope-app",
+  "private": true,
+  "workspaces": ["apps/*", "functions", "packages/*"],
+  "engines": {"node": "22.x"},
+  "scripts": {
+    "api:build": "npm run build --workspace @hope/functions",
+    "api:supabase:build": "npm run build:supabase --workspace @hope/functions",
+    "api:supabase": "npm run start:supabase --workspace @hope/functions",
+    "admin:supabase": "npm run admin:supabase --workspace @hope/functions --",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "admin": "npm run admin --workspace @hope/functions --",
+    "test": "node scripts/verify-react.mjs && npm run test --workspaces --if-present",
+    "test:rules": "firebase emulators:exec --only firestore,storage --project demo-hope-app \"node --test firebase/tests/*.mjs\"",
+    "test:api": "firebase emulators:exec --only auth,firestore --project demo-hope-app \"node --import tsx --test firebase/integration/*.test.ts\"",
+    "test:supabase": "node --import tsx --test supabase/tests/*.test.ts",
+    "emulators": "npm run api:build && firebase emulators:start --project demo-hope-app",
+    "deploy": "firebase deploy"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.3.14",
+    "@firebase/rules-unit-testing": "^5.0.0",
+    "firebase": "^12.0.0",
+    "firebase-tools": "^15.0.0",
+    "react":"19.1.0",
+    "react-dom":"19.1.0"
+  },
+  "overrides": {
+    "react":"$react",
+    "react-dom":"$react-dom",
+    "@grpc/grpc-js":"^1.14.7",
+    "decode-uri-component":"^0.5.1",
+    "postcss":"^8.5.34",
+    "image-size":"^2.2.0",
+    "firebase-admin":{"@firebase/database-compat":"2.1.7"}
+  }
+}

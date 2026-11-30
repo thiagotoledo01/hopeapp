@@ -1,0 +1,13 @@
+.git
+.opencode
+**/node_modules
+**/dist
+**/lib
+**/.expo
+**/.env*
+**/.secret*
+**/*.pem
+**/google-services.json
+**/GoogleService-Info.plist
+**/*service-account*.json
+**/*.log

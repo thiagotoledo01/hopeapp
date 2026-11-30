@@ -1,0 +1,94 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useRef, type ComponentProps, type ComponentRef, type ReactNode } from 'react';
+import { ActivityIndicator, Image, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps, type ViewStyle } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { usePrefs } from './state';
+import { router } from './navigation';
+
+export type IconName = ComponentProps<typeof Ionicons>['name'];
+export const logo = require('../assets/logo hope.png');
+export function Icon({ name, size = 22, color }: { name: IconName; size?: number; color?: string }) {
+  const { theme } = usePrefs();
+  return <Ionicons name={name} size={size} color={color ?? theme.accent} accessible={false} accessibilityElementsHidden importantForAccessibility="no" aria-hidden />;
+}
+export function Copy({ children, size = 15, muted, bold, color }: { children: ReactNode; size?: number; muted?: boolean; bold?: boolean; color?: string }) {
+  const { theme } = usePrefs();
+  return <Text style={{ color: color ?? (muted ? theme.muted : theme.text), fontSize: size, lineHeight: Math.round(size * 1.36), fontWeight: bold ? '700' : '400' }}>{children}</Text>;
+}
+export function Kicker({ children, color }: { children: ReactNode; color?: string }) {
+  const { theme } = usePrefs();
+  return <Text style={{ color: color ?? theme.accent, fontWeight: '800', fontSize: 11, letterSpacing: 2 }}>{children}</Text>;
+}
+export function Screen({ title, subtitle, children, back = false, admin = false, settings = false }: { title?: string; subtitle?: string; children: ReactNode; back?: boolean; admin?: boolean; settings?: boolean }) {
+  const { theme } = usePrefs();
+  const pageHeading = useRef<ComponentRef<typeof Text>>(null);
+  const webHeading = Platform.OS === 'web' ? { tabIndex: -1 as const } : {};
+  useFocusEffect(useCallback(() => {
+    if (Platform.OS !== 'web') return;
+    const frame = requestAnimationFrame(() => {
+      pageHeading.current?.focus();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, []));
+  return <SafeAreaView edges={['top', 'left', 'right']} style={{ flex: 1, backgroundColor: theme.bg }}>
+    <View style={{ borderBottomWidth: 1, borderColor: theme.line, backgroundColor: theme.surface }}><View style={styles.header}>
+      {back && <Action icon="arrow-back" label="Voltar" onPress={() => router.canGoBack() ? router.back() : router.replace('/')} />}
+      <Image source={logo} accessible={false} resizeMode="contain" style={{ width: 40, height: 40 }} />
+      <View style={{ flex: 1, paddingLeft: 8 }}><Text ref={title ? undefined : pageHeading} {...(!title && webHeading)} accessibilityRole={title ? undefined : 'header'} style={{ color: theme.text, fontSize: 18, lineHeight: 24, fontWeight: '700' }}>Hope App</Text>{admin && <Kicker>ADMINISTRATIVO</Kicker>}</View>
+      {!admin && <Action icon="notifications-outline" label="Notificações" onPress={() => router.push('/conteudo/notificacoes')} />}
+      {settings && <Action icon="settings-outline" label="Configurações" onPress={() => router.push('/configuracoes')} />}
+    </View></View>
+    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
+      {title && <View style={{ gap: 4 }}><Text ref={pageHeading} {...webHeading} accessibilityRole="header" style={{ color: theme.text, fontSize: 32, lineHeight: 44, fontWeight: '700' }}>{title}</Text>{subtitle && <Copy muted>{subtitle}</Copy>}</View>}
+      {children}
+    </ScrollView>
+  </SafeAreaView>;
+}
+export function Card({ children, style }: { children: ReactNode; style?: ViewStyle }) {
+  const { theme } = usePrefs();
+  return <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.line }, style]}>{children}</View>;
+}
+export function Action({ icon, label, onPress, disabled = false }: { icon: IconName; label: string; onPress: () => void; disabled?: boolean }) {
+  const { theme } = usePrefs();
+  return <Pressable style={({ pressed }) => [styles.action, { backgroundColor: pressed ? theme.line : theme.soft, opacity: disabled ? 0.5 : 1 }]} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled }} disabled={disabled} onPress={onPress}><Icon name={icon} size={19} /></Pressable>;
+}
+export function Button({ label, onPress, icon, variant = 'primary', busy, disabled }: { label: string; onPress: () => void; icon?: IconName; variant?: 'primary' | 'secondary' | 'green' | 'danger'; busy?: boolean; disabled?: boolean }) {
+  const { theme } = usePrefs();
+  const bg = variant === 'green' ? theme.green : variant === 'secondary' ? theme.soft : variant === 'danger' ? theme.red : theme.accent;
+  const fg = variant === 'secondary' ? theme.accent : theme.onAccent;
+  return <Pressable accessibilityRole="button" accessibilityState={{ disabled: !!(busy || disabled), busy }} disabled={busy || disabled} onPress={onPress} style={({ pressed }) => [styles.button, { backgroundColor: bg, opacity: pressed || busy || disabled ? 0.62 : 1 }]}>
+    {busy ? <ActivityIndicator color={fg} /> : icon && <Icon name={icon} color={fg} size={18} />}<Copy bold color={fg}>{label}</Copy>
+  </Pressable>;
+}
+export function Row({ title, subtitle, icon, tone, onPress, trailing }: { title: string; subtitle?: string; icon?: IconName; tone?: string; onPress?: () => void; trailing?: ReactNode }) {
+  const { theme } = usePrefs();
+  const inner = <>{icon && <View style={[styles.badge, { backgroundColor: tone ? `${tone}33` : theme.soft }]}><Icon name={icon} color={tone ? (theme.dark ? '#FFF' : '#302147') : theme.accent} size={20} /></View>}<View style={{ flex: 1 }}><Copy bold>{title}</Copy>{!!subtitle && <Copy muted size={13}>{subtitle}</Copy>}</View>{trailing ?? (onPress && <Icon name="chevron-forward" size={16} />)}</>;
+  const style = [styles.row, { backgroundColor: theme.surface, borderColor: theme.line }];
+  return onPress ? <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [...style, { opacity: pressed ? 0.72 : 1 }]}>{inner}</Pressable> : <View style={style}>{inner}</View>;
+}
+export function Input({ label, ...props }: TextInputProps & { label: string }) {
+  const { theme } = usePrefs();
+  return <View style={{ gap: 5 }}><Copy size={13} bold>{label}</Copy><TextInput accessibilityLabel={label} placeholderTextColor={theme.muted} {...props} style={[styles.input, { color: theme.text, backgroundColor: theme.bg, borderColor: theme.line }, props.multiline && { minHeight: 108, textAlignVertical: 'top' }, props.style]} /></View>;
+}
+export function Chips({ values, current, select }: { values: string[]; current: string; select: (s: string) => void }) {
+  const { theme } = usePrefs();
+  return <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>{values.map((value) => <Pressable key={value} accessibilityRole="button" accessibilityLabel={value===current?`${value}, selecionado`:value} accessibilityState={{ selected: value === current }} onPress={() => select(value)} style={[styles.chip, { backgroundColor: current === value ? theme.accent : theme.soft }]}><Copy bold size={12} color={current === value ? theme.onAccent : theme.accent}>{value}</Copy></Pressable>)}</View>;
+}
+export function Feedback({ loading, error, retry, empty }: { loading?: boolean; error?: unknown; retry?: () => void; empty?: string }) {
+  const { theme } = usePrefs();
+  if (loading) return <Card><ActivityIndicator accessibilityLabel="Carregando" color={theme.accent} /></Card>;
+  if (error) return <Card><Copy bold>Não foi possível carregar</Copy><Copy muted>{error instanceof Error ? error.message : 'Tente novamente mais tarde.'}</Copy>{retry && <Button variant="secondary" label="Tentar novamente" onPress={retry} />}</Card>;
+  return empty ? <Card><Icon name="sparkles-outline" /><Copy muted>{empty}</Copy></Card> : null;
+}
+export const styles = StyleSheet.create({
+  header: { minHeight: 66, width: '100%', maxWidth: 680, alignSelf: 'center', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 18, gap: 8 },
+  content: { padding: 18, gap: 18, width: '100%', alignSelf: 'center', maxWidth: 680, paddingBottom: 36 },
+  card: { borderWidth: 1, borderRadius: 22, padding: 16, gap: 10 },
+  row: { borderWidth: 1, borderRadius: 17, padding: 12, flexDirection: 'row', alignItems: 'center', gap: 11, minHeight: 60 },
+  action: { width: 44, height: 44, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
+  badge: { width: 42, height: 42, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  button: { flexDirection: 'row', minHeight: 48, paddingVertical: 10, paddingHorizontal: 12, gap: 8, alignItems: 'center', justifyContent: 'center', borderRadius: 13 },
+  input: { minHeight: 47, borderRadius: 11, borderWidth: 1, padding: 11, fontSize: 15 },
+  chip: { paddingHorizontal: 12, paddingVertical: 8, minHeight:44, justifyContent:'center', borderRadius: 30 },
+});

@@ -1,0 +1,17 @@
+# Política de privacidade — Hope App
+
+**Versão inicial para revisão antes de publicar.** Responsável: grupo Hope (informe o controlador e o canal oficial de privacidade antes da distribuição). Enquanto este documento não recebe um contato oficial no aplicativo e nas lojas, procure a coordenação do grupo Hope para tratar de privacidade, exclusão de contribuição identificável ou segurança.
+
+Você pode consultar avisos, agenda, orações e outros conteúdos sem cadastro. Somente a equipe administrativa possui contas. O Hope não cria perfis de membros, histórico individual no servidor, rastreamento de atividades físicas nem analytics publicitário.
+
+Ao usar **Confirmar presença**, você sai do Hope e envia seu nome via WhatsApp. Nesse serviço, seu nome, telefone e mensagem podem ser vistos pelo destinatário. A Hope API valida a solicitação e descarta os dados pessoais recebidos depois do processamento; não guarda telefone, nome, hash de telefone ou conversa de membros. O WhatsApp e o dispositivo do administrador podem guardar a mensagem, inclusive em backups, conforme suas políticas e configurações. Para cancelar, procure a organização pelo WhatsApp, usando o código do evento. O ajuste registra apenas o contador e um motivo administrativo genérico.
+
+Referências temporárias de confirmação podem durar até 15 minutos, ou menos se o prazo do evento terminar antes. Após consumo ou expiração não podem confirmar outro evento. O registro técnico de mensagens usado contra reprocessamento expira em oito dias; registros de limite de uso têm janela de cinco minutos e expiração curta. A remoção do banco depende da limpeza programada no Supabase. Os contadores de eventos não indicam quem confirmou e não garantem uma confirmação por pessoa.
+
+Se a conexão cair depois que a API entregar o resultado único, o contador pode estar correto mesmo sem um selo de confirmação local. Nesse caso, procure a organização pelo WhatsApp em vez de reenviar a confirmação.
+
+Perguntas e sugestões são enviadas sem identificação solicitada. Evite colocar nomes, contatos, endereços, informações de saúde ou dados de terceiros. Filtros ajudam, mas não detectam todos os dados possíveis. A liderança revisa perguntas antes de publicar e as sugestões ficam restritas a administradores. Perguntas ainda não publicadas e sugestões ficam elegíveis à remoção após 180 dias da entrada ou última mudança de status; arquivadas, rejeitadas ou concluídas, após 30 dias. Perguntas publicadas permanecem enquanto forem relevantes, sob revisão editorial. Para remoção antecipada, a equipe autorizada exclui fonte e publicação; deve considerar backups já existentes e impedir restauração indevida. A coordenação deve confirmar que esses prazos e o processo de exclusão atendem à operação antes da distribuição.
+
+O tema, preferências, confirmações e progresso de novenas ficam no dispositivo. Apagar dados ou reinstalar pode remover esses registros. Lembretes locais não exigem identificadores de push no servidor. No modo Supabase, o envio remoto de notificações está desativado. Supabase, WhatsApp e sites abertos por links externos têm seus próprios tratamentos de dados, inclusive para segurança e entrega.
+
+O app pode ser usado por adolescentes. A equipe deve publicar apenas imagens de pessoas e nomes de responsáveis autorizados, revisar perguntas e intenções para evitar exposição e disponibilizar um contato de privacidade. Ausência de cadastro não significa anonimato absoluto nem conformidade integral automática com a LGPD.

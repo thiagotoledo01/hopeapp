@@ -1,0 +1,9 @@
+# Operação administrativa
+
+1. Provisione a primeira conta pelo [tutorial Supabase](CONFIGURACAO_SUPABASE.md). No desktop, o superadministrador gerencia outras contas em **Gestão → Administradores**. No mobile, entre em **Mais → Configurações → Acesso administrativo**. Cada administrador redefine sua senha por e-mail na primeira utilização.
+2. Crie um evento e selecione um responsável cadastrado. O código é permanente. Para avisos com presença, vincule o evento e use o mesmo contador. Arquive ou cancele eventos; não exclua o registro para reutilizar o código.
+3. Em Hopiou, copie o código e pesquise manualmente no WhatsApp onde a mensagem chegou. Nunca cole nome ou número na auditoria. No modo manual use a referência enquanto válida; se tiver expirado, ajuste apenas o contador. Uma alteração manual após a expiração não muda confirmação local no app.
+4. Revise cada pergunta antes de publicar. Sugestões permanecem privadas. Não use o painel para publicar informações sensíveis, nomes de terceiros ou dados de saúde em intenções.
+5. Cole o resumo do NotebookLM manualmente em Hope Pocket; revise, dê crédito e publique nomes só com autorização. Adicione galerias públicas autorizadas por HTTPS. Não faça upload de álbuns no Firebase.
+6. Envie notificações destinadas a todos, sem conteúdo privado. Disparos reais devem ser ensaiados em projeto separado, com inscrição de dispositivos de teste.
+7. Revise periodicamente acessos, configurações do WhatsApp, backups, referências, logs e retenção editorial. Não use o reset para descobrir se uma conta existe.

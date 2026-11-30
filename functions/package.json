@@ -1,0 +1,42 @@
+{
+  "name": "@hope/functions",
+  "private": true,
+  "main": "lib/index.cjs",
+  "engines": {
+    "node": "22"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "npm run typecheck && esbuild src/index.ts --bundle --platform=node --target=node22 --packages=external --outfile=lib/index.cjs",
+    "test": "tsx --test src/**/*.test.ts",
+    "admin": "tsx src/scripts/admin.ts",
+    "build:supabase": "npm run typecheck && esbuild src/supabase/server.ts src/supabase/provision.ts --bundle --platform=node --target=node22 --packages=external --entry-names=[name] --out-extension:.js=.cjs --outdir=lib/supabase",
+    "start:supabase": "node --env-file-if-exists=.env.supabase lib/supabase/server.cjs",
+    "admin:supabase": "node --env-file-if-exists=.env.supabase lib/supabase/provision.cjs"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.90.0",
+    "express": "^5.1.0",
+    "firebase-admin": "^14.5.1",
+    "firebase-functions": "^7.4.0",
+    "helmet": "^8.1.0",
+    "hope-app": "file:..",
+    "parse5": "^7.3.0",
+    "pg": "^8.18.0",
+    "swagger-ui-dist": "^5.31.0",
+    "zod": "^4.3.0"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.0",
+    "@types/node": "^22.0.0",
+    "@types/pg": "^8.16.0",
+    "esbuild": "^0.27.0",
+    "tsx": "^4.20.0",
+    "typescript": "~5.9.0"
+  },
+  "overrides": {
+    "firebase-admin": {
+      "@firebase/database-compat": "2.1.7"
+    }
+  }
+}

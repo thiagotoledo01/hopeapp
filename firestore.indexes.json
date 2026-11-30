@@ -1,0 +1,10 @@
+{
+  "indexes": [],
+  "fieldOverrides": [
+    {"collectionGroup":"sessoes_confirmacao_temporarias","fieldPath":"expiraEm","ttl":true,"indexes":[]},
+    {"collectionGroup":"webhooks_processados_temporarios","fieldPath":"expiraEm","ttl":true,"indexes":[]},
+    {"collectionGroup":"limites_temporarios","fieldPath":"expiraEm","ttl":true,"indexes":[]},
+    {"collectionGroup":"perguntas","fieldPath":"expiraEm","ttl":true,"indexes":[]},
+    {"collectionGroup":"sugestoes","fieldPath":"expiraEm","ttl":true,"indexes":[]}
+  ]
+}

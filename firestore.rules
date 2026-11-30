@@ -1,0 +1,24 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /publicacoes/{kind}/itens/{id} {
+      allow get: if isPublic();
+      allow list: if request.query.limit <= 50 && isPublic();
+      allow write: if false;
+
+      function isPublic() {
+        return resource != null &&
+          (kind in ['avisos', 'eventos', 'perguntas', 'pocket', 'oracoes',
+            'intencoes', 'novenas', 'galeria', 'notificacoes', 'liturgia']) &&
+          (getStatus() == 'publicado' || (kind == 'eventos' && getStatus() == 'cancelado')) &&
+          (!('publicarApos' in resourceData()) || resourceData().publicarApos <= request.time) &&
+          (!('expirarApos' in resourceData()) || resourceData().expirarApos > request.time);
+      }
+    }
+    function resourceData() { return resource.data; }
+    function getStatus() { return resource.data.status; }
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
