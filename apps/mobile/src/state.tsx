@@ -15,21 +15,21 @@ const light = palette(false), dark = palette(true);
 export type Theme = ReturnType<typeof palette>;
 type Mode = 'light' | 'dark';
 type Progress = { day: number; reminder?: string };
-type Prefs = { mode: Mode; notifications: boolean; novenas: Record<string, Progress>; read: string[]; saved: string[]; eventReminders: Record<string, string> };
-const defaults: Prefs = { mode: 'light', notifications: false, novenas: {}, read: [], saved: [], eventReminders: {} };
-const PrefsContext = createContext<{ theme: Theme; prefs: Prefs; update: (fn: (p: Prefs) => Prefs) => void } | null>(null);
+type Prefs = { mode: Mode; notifications: boolean; novenas: Record<string, Progress>; read: string[]; saved: string[]; eventReminders: Record<string, string>; indulgenceReminders: Record<string, string> };
+const defaults: Prefs = { mode: 'light', notifications: false, novenas: {}, read: [], saved: [], eventReminders: {}, indulgenceReminders: {} };
+const PrefsContext = createContext<{ theme: Theme; prefs: Prefs; prefsReady: boolean; update: (fn: (p: Prefs) => Prefs) => void } | null>(null);
 const prefsKey = 'hope.member.settings.v1';
 export function Preferences({ children }: { children: ReactNode }) {
   const [prefs, setPrefs] = useState(defaults);
   const [loaded, setLoaded] = useState(false);
   useEffect(() => { AsyncStorage.getItem(prefsKey).then((s) => {
     if (!s) return;
-    const { mode, notifications = false, novenas = {}, read = [], saved = [], eventReminders = {} } = JSON.parse(s) as Partial<Prefs>;
-    setPrefs({ mode:mode==='dark'?'dark':'light', notifications, novenas, read, saved, eventReminders });
+    const { mode, notifications = false, novenas = {}, read = [], saved = [], eventReminders = {}, indulgenceReminders = {} } = JSON.parse(s) as Partial<Prefs>;
+    setPrefs({ mode:mode==='dark'?'dark':'light', notifications, novenas, read, saved, eventReminders, indulgenceReminders });
   }).catch(() => {}).finally(() => setLoaded(true)); }, []);
   useEffect(() => { if (loaded) AsyncStorage.setItem(prefsKey, JSON.stringify(prefs)).catch(() => {}); }, [loaded, prefs]);
   const theme = prefs.mode === 'dark' ? dark : light;
-  return <PrefsContext.Provider value={{ theme, prefs, update: setPrefs }}>{children}</PrefsContext.Provider>;
+  return <PrefsContext.Provider value={{ theme, prefs, prefsReady: loaded, update: setPrefs }}>{children}</PrefsContext.Provider>;
 }
 export function usePrefs() { return useContext(PrefsContext)!; }
 
