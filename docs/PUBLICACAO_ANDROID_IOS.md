@@ -1,8 +1,43 @@
 # Publicação Android e iOS
 
-Use o **EAS Build remoto** para gerar os binários a partir do Windows. O EAS Submit também funciona no Windows; compilar iOS localmente ou abrir o simulador iOS requer macOS/Xcode. Para testes nativos do Hope use um *development build*, não Expo Go.
+Use o **EAS Build remoto** para gerar os binários a partir do Windows. O EAS Submit também funciona no Windows; compilar iOS localmente ou abrir o simulador iOS requer macOS/Xcode. Para o piloto Supabase no Android, use o perfil `preview`. Para desenvolver com Metro no celular, use um *development build*, não Expo Go.
 
-## Preparar o build
+## Piloto Supabase — APK para Android
+
+O perfil `preview` em [`apps/mobile/eas.json`](../apps/mobile/eas.json) gera um APK de distribuição interna que não precisa do Metro nem do computador ligado. Ele não é um envio à Google Play.
+
+1. Em PowerShell, abra `apps/mobile`. Rode `npx.cmd eas-cli@latest login` e `npx.cmd eas-cli@latest init` para vincular o app à conta ou organização Expo autorizada a administrar o Hope. Confira o projeto antes de confirmar a vinculação.
+2. No projeto Hope no [painel da Expo](https://expo.dev/), abra **Environment Variables** e selecione o ambiente `preview`. Adicione apenas as variáveis públicas abaixo. Não copie o `.env` da API, `DATABASE_URL` ou chaves secretas do Supabase/Meta.
+
+   | Variável | Valor |
+   |---|---|
+   | `EXPO_PUBLIC_API_URL` | `https://hope-api-r67i.onrender.com/api/v1` |
+   | `EXPO_PUBLIC_AUTH_RESET_URL` | `https://hope-painel.onrender.com/recuperar` |
+   | `EXPO_PUBLIC_SUPABASE_URL` | URL do projeto Supabase, como no painel |
+   | `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Chave pública `sb_publishable_`, como no painel |
+
+   O perfil define `EXPO_PUBLIC_BACKEND_PROVIDER=supabase`. Não é necessário configurar credenciais do Firebase para este piloto. Se o vínculo do EAS tiver sido configurado somente via `EXPO_PROJECT_ID`, confirme que o ID público do projeto está disponível ao CLI local e no ambiente de build.
+3. Na pasta `apps/mobile`, rode `npx.cmd eas-cli@latest build --platform android --profile preview`. Se for o primeiro build e não houver chave de assinatura anterior, deixe o EAS gerar uma para a conta do projeto. Se já houver uma chave usada para esse mesmo app, preserve-a.
+4. Abra o link do APK somente no Android de teste. Confira: tela inicial sem login, avisos, Agenda, texto da Liturgia, Hopiou manual (com evento de teste e número autorizado), login administrativo e permissões de notificação. Teste os lembretes nativos — a prévia web não confirma entrega no celular. Não compartilhe publicamente o link interno.
+
+O Hopiou automático com a Cloud API não é requisito para esse piloto. Mantenha os eventos do grupo com um responsável cujo vínculo esteja em `manual`, e arquive o evento do número de teste da Meta enquanto a conta estiver restrita.
+
+## Piloto Supabase — iPhone via TestFlight
+
+1. Inscreva o responsável no [Apple Developer Program](https://developer.apple.com/programs/enroll/). O cadastro **Individual** não exige CNPJ, mas a Apple verifica a identidade e usa o nome civil do titular como vendedor na App Store. A assinatura é anual. Conclua esse processo diretamente na Apple; não envie documentos, senha ou códigos de autenticação para o repositório ou para o suporte do Hope.
+2. Com a assinatura ativa, registre `br.org.hope.app` na conta Apple autorizada e crie a ficha correspondente no [App Store Connect](https://appstoreconnect.apple.com/). Vincule o projeto à Expo; o perfil `ios-piloto` usa as mesmas variáveis públicas do ambiente `preview` do APK.
+3. Na pasta `apps/mobile`, gere o build para TestFlight. Depois que terminar, use o ID desse build para enviá-lo especificamente ao App Store Connect:
+
+   ```powershell
+   npx.cmd eas-cli@latest build --platform ios --profile ios-piloto
+   npx.cmd eas-cli@latest submit --platform ios --profile ios-piloto --id ID_DO_BUILD_IOS
+   ```
+
+   O envio é para processamento no App Store Connect; não publica automaticamente o Hope. Adicione os testadores no TestFlight e valide o app em um iPhone real, inclusive permissão para notificações e a entrega de lembretes locais com o app fechado. TestFlight não é o canal final: para a bio do Instagram, solicite [distribuição não listada](https://developer.apple.com/support/unlisted-app-distribution) quando o app estiver pronto para revisão.
+
+O push remoto para avisos do painel no modo Supabase depende de integração com um provedor e de credenciais APNs/FCM. O perfil de build, por si só, não habilita esse envio.
+
+## Preparar o build com Firebase (legado)
 
 1. Configure os apps nativos no [Firebase](CONFIGURACAO_FIREBASE.md) e confirme que o [deploy](DEPLOY.md) de homologação funciona antes de publicar.
 2. Instale as dependências npm uma vez na raiz (`npm ci` quando o `package-lock.json` estiver disponível e sincronizado). Execute os comandos EAS em `apps/mobile`, onde deve ficar o `eas.json`:

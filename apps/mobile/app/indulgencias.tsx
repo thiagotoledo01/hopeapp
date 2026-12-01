@@ -20,7 +20,7 @@ export default function Indulgences() {
     void Linking.openURL(source).catch(() => setStatus({ key, text: 'Não foi possível abrir a fonte.' }));
   };
   async function changeReminder(occasion: Occurrence) {
-    if (lock.current || !prefsReady || Platform.OS === 'web') return;
+    if (lock.current || !prefsReady || (Platform.OS === 'web' && !prefs.notifications)) return;
     lock.current = true;
     setBusy(occasion.key);
     setStatus(undefined);
@@ -61,7 +61,7 @@ export default function Indulgences() {
     </Card>
     <Copy size={21} bold>Próximas ocasiões</Copy>
     <Copy muted>Seleção de datas recorrentes. Pode haver outras ocasiões na sua diocese ou paróquia.</Copy>
-    {Platform.OS === 'web' && <Copy muted>Para ativar lembretes, use o app instalado no Android ou iPhone.</Copy>}
+    {Platform.OS === 'web' && !prefs.notifications && <Copy muted>Ative os avisos em Configurações para agendar lembretes neste aparelho.</Copy>}
     {occasions.map(occasion => {
       const canSchedule = occasion.reminderAt > now;
       const hasReminder = canSchedule && !!prefs.indulgenceReminders[occasion.key];
@@ -74,7 +74,7 @@ export default function Indulgences() {
         {occasion.onlyDeceased && <Copy size={13} bold>Aplicável somente aos defuntos</Copy>}
         <Copy>{occasion.practice}</Copy>
         <Button label="Ver fonte" icon="open-outline" variant="secondary" onPress={() => openSource(occasion.key, occasion.source)} />
-        {Platform.OS !== 'web' && (canSchedule ? <>
+        {(Platform.OS !== 'web' || prefs.notifications) && (canSchedule ? <>
           <Copy size={13} muted>{hasReminder ? 'Lembrete ativado: ' : 'Lembrete opcional: '}{dateLabel(occasion.reminderAt)}, às 9h.</Copy>
           <Button label={hasReminder ? 'Cancelar lembrete' : 'Lembrar uma semana antes'} icon={hasReminder ? 'notifications-off-outline' : 'notifications-outline'} variant={hasReminder ? 'secondary' : 'primary'} busy={busy === occasion.key} disabled={!prefsReady || (!!busy && busy !== occasion.key)} onPress={() => void changeReminder(occasion)} />
         </> : <Copy size={13} muted>O horário do lembrete de uma semana antes já passou.</Copy>)}

@@ -66,6 +66,7 @@ const sqlFields:Record<string,string> = {
   data:"(body ->> 'data') collate \"C\"",
   publicadoEm:"(body ->> 'publicadoEm') collate \"C\"",
   administradorId:"(body ->> 'administradorId') collate \"C\"",
+  inscricaoId:"(body ->> 'inscricaoId') collate \"C\"",
 };
 type Direction = 'asc'|'desc';
 type Predicate = [string,'=='|'>='|'<=',unknown];

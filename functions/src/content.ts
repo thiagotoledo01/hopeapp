@@ -6,6 +6,7 @@ import {eventCategories,fitCategories,noticeCategories,noticeColors,prayerCatego
 import {ApiError,emulator,guards,ok,type Admin,type Runtime} from './http';
 import {moderate} from './moderation';
 import {dailyReadings} from './daily-readings';
+import {queueBroadcast,webPushEnabled} from './web-push';
 
 const publicResources=['avisos','eventos','perguntas','pocket','oracoes','intencoes','novenas','galeria','notificacoes','liturgia'];
 const publicFields:Record<string,readonly string[]>={
@@ -172,17 +173,19 @@ export function contentRouter(db:Firestore,guard:ReturnType<typeof guards>,runti
       if(method==='POST'&&(resource==='perguntas'||resource==='sugestoes')) throw notFound();
       if(resource==='notificacoes'){
         if(method!=='POST'||!input) throw notFound();
-        if(runtime?.provider==='supabase') throw new ApiError(503,'PUSH_INDISPONIVEL','O envio geral de push ainda não está configurado no Supabase.');
-        if(emulator()) throw new ApiError(503,'FCM_INDISPONIVEL','O FCM não é emulado. Use um projeto Firebase de testes para um disparo real.');
+        const web=runtime?.provider==='supabase';
+        if(web&&!webPushEnabled()) throw new ApiError(503,'PUSH_INDISPONIVEL','Configure as notificações Web Push antes de enviar.');
+        if(!web&&emulator()) throw new ApiError(503,'FCM_INDISPONIVEL','O FCM não é emulado. Use um projeto Firebase de testes para um disparo real.');
         const id=collection.doc().id;
-        await getMessaging().send({topic:'hope-geral',notification:{title:input.titulo,body:input.descricao},data:{destino:input.destino}});
+        if(!web) await getMessaging().send({topic:'hope-geral',notification:{title:input.titulo,body:input.descricao},data:{destino:input.destino}});
         const item={...input,status:'publicado',criadoEm:new Date().toISOString()};
         const batch=db.batch();
         batch.set(collection.doc(id),item);
         batch.set(projection(db,resource,id),item);
+        if(web) queueBroadcast(db,batch,id,input.titulo,input.descricao,input.destino);
         batch.create(source(db,'auditoria').doc(),{administradorId:actor.uid,acao:'notificar',recurso:resource,id,data:new Date().toISOString()});
         await batch.commit();
-        ok(res,{...item,id},201);return;
+        ok(res,{...item,id,...(web?{enfileirado:true}: {})},201);return;
       }
       const out=await db.runTransaction(async tx=>{
         const now=new Date().toISOString();

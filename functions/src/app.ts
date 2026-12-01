@@ -7,6 +7,7 @@ import {contentRouter} from './content';
 import {ApiError,errors,guards,ok,type Runtime} from './http';
 import {openapi} from './openapi';
 import {presenceRouter} from './presence';
+import {webPushRouter} from './web-push';
 
 export function buildApp(db:Firestore,runtime?:Runtime){
   const app=express();
@@ -46,6 +47,7 @@ export function buildApp(db:Firestore,runtime?:Runtime){
   api.use('/swagger',express.static(swaggerDir,{index:false}));
   api.use(adminRouter(db,guard,runtime?.identity));
   api.use(presenceRouter(db,guard));
+  if(runtime?.provider==='supabase') api.use(webPushRouter(db,guard));
   api.use(contentRouter(db,guard,runtime));
   app.use('/api/v1',api);
   app.use((_req,_res,next)=>next(new ApiError(404,'NAO_ENCONTRADO','Rota não encontrada.')));

@@ -1,16 +1,21 @@
-// Não carrega expo-notifications no navegador: os lembretes são nativos.
-export function setupNotifications() {}
+import { prepareWebPush, pushSupported, registerHopeWorker, setWebPush, webCancel, webSchedule } from './web-push-client';
+
+export function setupNotifications() {
+  void registerHopeWorker().catch(() => {});
+}
+export const prepareRemoteNotifications = prepareWebPush;
+export const setRemoteNotifications = setWebPush;
 
 export async function notificationPermission() {
-  return false;
+  return pushSupported() && Notification.permission === 'granted';
 }
 
-export async function scheduleReminder(_title: string, _body: string, _date: Date): Promise<string> {
-  throw new Error('Lembretes locais não estão disponíveis no navegador. Use o app para Android ou iOS.');
+export async function scheduleReminder(title: string, body: string, date: Date): Promise<string> {
+  return webSchedule(title, body, date);
 }
 
-export async function cancelReminder(_id: string): Promise<void> {
-  throw new Error('Não é possível cancelar um lembrete nativo pelo navegador.');
+export async function cancelReminder(id: string): Promise<void> {
+  return webCancel(id);
 }
 
 export function listenForPush(_open: (target: unknown) => void): (() => void) | undefined {

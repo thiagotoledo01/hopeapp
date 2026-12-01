@@ -182,8 +182,8 @@ function Editor({ resource, row, profile, onBack, onSaved }: { resource: Resourc
         body = result.data;
       }
       setBusy(true);
-      const result=await api<{id?:string;redefinirSenha?:boolean}>(endpoint, { method: row ? resource === 'administradores' ? 'PATCH' : 'PUT' : 'POST', body });
-      onSaved(!row&&isEvent&&result?.id?`Evento criado. Código: ${result.id}.`:resource==='administradores'&&(!row||result?.redefinirSenha)?'Conta salva. A pessoa deve usar “Esqueci minha senha” com o e-mail cadastrado.':resource === 'notificacoes' ? 'Notificação enviada.' : row ? 'Alterações salvas.' : 'Registro criado.');
+      const result=await api<{id?:string;redefinirSenha?:boolean;enfileirado?:boolean}>(endpoint, { method: row ? resource === 'administradores' ? 'PATCH' : 'PUT' : 'POST', body });
+      onSaved(!row&&isEvent&&result?.id?`Evento criado. Código: ${result.id}.`:resource==='administradores'&&(!row||result?.redefinirSenha)?'Conta salva. A pessoa deve usar “Esqueci minha senha” com o e-mail cadastrado.':resource === 'notificacoes' ? (result?.enfileirado ? 'Aviso publicado e colocado na fila de envio.' : 'Notificação enviada.') : row ? 'Alterações salvas.' : 'Registro criado.');
     } catch (reason) { setError(errorMessage(reason)); }
     finally { setBusy(false); }
   }

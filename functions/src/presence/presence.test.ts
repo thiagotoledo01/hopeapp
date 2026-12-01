@@ -293,4 +293,20 @@ test("presence HTTP contract: verification, signatures, recipient/owner, concurr
   assert.equal(await lookup(sim), "confirmado");
   assert.equal(count(), 1);
   assert.equal(publicCount(), undefined);
+
+  // Pico isolado: 24 dispositivos iniciam, e o painel repete cada pedido.
+  process.env.WHATSAPP_MODE = "manual";
+  documents.set("integracoes_whatsapp/admin-a", { modo: "manual", numero: "551123456789" });
+  documents.set("eventos/event1", { ...event, quantidadeConfirmados: 0, limiteParticipantes: 12 });
+  documents.set(publicKey, { quantidadeConfirmados: 0 });
+  const burst = await Promise.all(Array.from({ length: 24 }, () => start()));
+  assert.equal(new Set(burst).size, 24);
+  const batch = await Promise.all(burst.flatMap(referencia => [
+    post("/presencas/manual", { codigo: "event1", referencia }, admin),
+    post("/presencas/manual", { codigo: "event1", referencia }, admin),
+  ]));
+  assert.ok(batch.every(response => [200, 409].includes(response.status)));
+  assert.equal(batch.filter(response => response.status === 200).length, 24);
+  assert.equal(count(), 12);
+  assert.equal(publicCount(), 12);
 });

@@ -1,6 +1,12 @@
 import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
-import { observePush } from './native';
+import { observePush, setTopic } from './native';
+
+export async function prepareRemoteNotifications() {}
+export async function setRemoteNotifications(enabled: boolean) {
+  if (enabled && !(await notificationPermission())) throw new Error('Permita notificações no dispositivo para receber avisos.');
+  if (!(await setTopic(enabled))) throw new Error('Avisos remotos indisponíveis nesta versão. Os lembretes locais continuam disponíveis.');
+}
 
 export function setupNotifications() {
   if (Platform.OS === 'web') return;

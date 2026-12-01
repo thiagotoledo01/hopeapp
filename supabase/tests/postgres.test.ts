@@ -8,7 +8,9 @@ import {type QueryResult} from 'pg';
 import {buildApp} from '../../functions/src/app';
 import {PostgresStore} from '../../functions/src/supabase/store';
 import {Timestamp} from 'firebase-admin/firestore';
-import {ApiError} from '../../functions/src/http';
+import {ApiError,errors} from '../../functions/src/http';
+import express from 'express';
+import {allowedPushEndpoint,webPushRouter} from '../../functions/src/web-push';
 
 test('Migração PostgreSQL e Hope API no modo Supabase',async t=>{
   const engine=new PGlite();
@@ -17,6 +19,7 @@ test('Migração PostgreSQL e Hope API no modo Supabase',async t=>{
   await engine.exec(`create role anon; create role authenticated;
     create schema auth; create table auth.sessions (id uuid primary key, user_id uuid not null, created_at timestamptz not null);`);
   await engine.exec(await readFile('supabase/migrations/202611280001_hope.sql','utf8'));
+  await engine.exec(await readFile('supabase/migrations/202612010001_web_push.sql','utf8'));
   await engine.exec('set role anon');
   await assert.rejects(engine.query('select body from hope_private.documents'),{code:'42501'});
   await engine.exec('set role authenticated');
@@ -86,6 +89,55 @@ test('Migração PostgreSQL e Hope API no modo Supabase',async t=>{
     assert.equal(empty.status,200);
     assert.equal(empty.body.data,null);
   }
+  await t.test('Web Push: permissão, fila, entrega, lembretes e retirada do consentimento',async subtest=>{
+    const env={
+      HOPE_VAPID_PUBLIC_KEY:'A'.repeat(87),HOPE_VAPID_PRIVATE_KEY:'A'.repeat(43),
+      HOPE_VAPID_SUBJECT:'mailto:hope@example.invalid',HOPE_PUSH_CRON_TOKEN:'b'.repeat(64),
+    };
+    const previous=Object.fromEntries(Object.keys(env).map(key=>[key,process.env[key]]));
+    Object.assign(process.env,env);
+    subtest.after(()=>{for(const [key,value] of Object.entries(previous)){if(value===undefined) delete process.env[key]; else process.env[key]=value;}});
+    const sent:{title:string;path:string}[]=[];
+    const worker=express().use(express.json()).use(webPushRouter(db.asStore(),{
+      publicGuard:(_req,_res,next)=>next(),authorize:()=> (_req,_res,next)=>next(),
+    },async(_sub,payload)=>{sent.push(payload);return 'sent';})).use(errors).listen(0,'127.0.0.1');
+    subtest.after(()=>worker.close());
+    await once(worker,'listening');
+    const workerAddress=worker.address();
+    assert.ok(workerAddress&&typeof workerAddress!=='string');
+    const execute=(key:string)=>fetch(`http://127.0.0.1:${workerAddress.port}/interno/push/processar`,{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${key}`},body:'{}'});
+    const segredo='c'.repeat(64);
+    const inscricao={endpoint:'https://fcm.googleapis.com/fcm/send/fixture',keys:{p256dh:'A'.repeat(87),auth:'A'.repeat(22)}};
+    assert.equal(allowedPushEndpoint('https://web.push.apple.com/fixture'),true);
+    assert.equal(allowedPushEndpoint('https://127.0.0.1/push'),false);
+    assert.equal(allowedPushEndpoint('https://web.push.apple.com@127.0.0.1/push'),false);
+    assert.equal(allowedPushEndpoint('https://fcm.googleapis.com.evil.invalid/push'),false);
+    assert.equal((await call('/push/ativar','POST',{segredo,inscricao:{...inscricao,endpoint:'https://127.0.0.1/x'}})).status,400);
+    assert.equal((await call('/push/ativar','POST',{segredo,inscricao})).status,200);
+    assert.equal((await call('/push/config')).body.data.publicKey,env.HOPE_VAPID_PUBLIC_KEY);
+    const notice={titulo:'Aviso Web Push',descricao:'Teste da fila sem enviar de verdade',destino:'agenda'};
+    assert.equal((await call('/admin/notificacoes','POST',notice,'normal-fixture')).status,403);
+    assert.equal((await call('/admin/notificacoes','POST',notice,'local-fixture')).body.data.enfileirado,true);
+    assert.equal((await execute('d'.repeat(64))).status,403);
+    assert.equal((await execute(env.HOPE_PUSH_CRON_TOKEN)).status,200);
+    assert.equal(sent[0]?.path,'/agenda');
+    assert.equal((await execute(env.HOPE_PUSH_CRON_TOKEN)).status,200);
+    assert.equal(sent.length,1);
+    const reminder={segredo,titulo:'Lembrete',mensagem:'Tem um encontro',data:new Date(Date.now()+60_000).toISOString()};
+    const first=await call('/push/lembretes','POST',reminder);
+    assert.equal(first.status,201);
+    const job=db.collection('push_fila').doc(first.body.data.id);
+    assert.equal((await call('/push/cancelar-lembrete','POST',{segredo:'e'.repeat(64),id:job.id})).status,200);
+    assert.equal((await job.get()).exists,true);
+    await job.update({data:new Date(Date.now()-1000).toISOString()});
+    assert.equal((await execute(env.HOPE_PUSH_CRON_TOKEN)).status,200);
+    assert.equal(sent[1]?.title,'Lembrete');
+    const second=await call('/push/lembretes','POST',reminder);
+    assert.equal(second.status,201);
+    assert.equal((await call('/push/desativar','POST',{segredo})).status,200);
+    assert.equal((await db.collection('push_fila').doc(second.body.data.id).get()).exists,false);
+    assert.equal((await call('/push/lembretes','POST',reminder)).status,409);
+  });
   await t.test('CRUD desktop dos administradores e proteção do titular',async()=>{
     const token='local-fixture';
     const payload={nome:'Novo editor',email:'edicao@example.invalid',role:'administrador',ativo:true,permissoes:['avisos']};
