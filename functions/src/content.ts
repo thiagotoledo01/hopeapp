@@ -6,7 +6,7 @@ import {eventCategories,fitCategories,noticeCategories,noticeColors,prayerCatego
 import {ApiError,emulator,guards,ok,type Admin,type Runtime} from './http';
 import {moderate} from './moderation';
 import {dailyReadings} from './daily-readings';
-import {queueBroadcast,webPushEnabled} from './web-push';
+import {queueBroadcast,syncNoticePush,webPushEnabled} from './web-push';
 
 const publicResources=['avisos','eventos','perguntas','pocket','oracoes','intencoes','novenas','galeria','notificacoes','liturgia'];
 const publicFields:Record<string,readonly string[]>={
@@ -203,6 +203,7 @@ export function contentRouter(db:Firestore,guard:ReturnType<typeof guards>,runti
         if(requested==='hope-fit'&&previous&&previous.categoria!=='Hope Fit') throw notFound();
         if(resource==='eventos'&&previous?.categoria==='Hope Fit'&&!authorizedFor(actor,'hope-fit')) throw new ApiError(403,'PERMISSAO','Você não gerencia o Hope Fit.');
         const pub=projection(db,resource,id);
+        let enfileirado=false;
         if(method==='DELETE'){
           if(resource==='eventos') throw new ApiError(409,'ARQUIVE_EVENTO','Arquive ou cancele o evento em vez de excluí-lo.');
           tx.delete(doc);tx.delete(pub);
@@ -240,11 +241,12 @@ export function contentRouter(db:Firestore,guard:ReturnType<typeof guards>,runti
             if(method==='POST') tx.set(sequence,{ultimo:Number(id.split('-').at(-1))});
           }
           const mirror=mirrorData(resource,data);
+          if(resource==='avisos'&&runtime?.provider==='supabase') enfileirado=syncNoticePush(db,tx,id,data,previous);
           tx.set(doc,data);
           if(mirror&&publicResources.includes(resource)) tx.set(pub,mirror);else tx.delete(pub);
         }
         tx.create(source(db,'auditoria').doc(),{administradorId:actor.uid,acao:method,recurso:resource,id,data:now});
-        return {id};
+        return {id,...(enfileirado?{enfileirado:true}: {})};
       });
       ok(res,out,method==='POST'?201:200);
     }

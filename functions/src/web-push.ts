@@ -28,7 +28,7 @@ const subscription=z.strictObject({
 });
 type Subscription=z.infer<typeof subscription>;
 type Payload={title:string;body:string;path:string;tag:string};
-type Job={tipo:'geral'|'lembrete';data:string;expiraEm:Timestamp;payload:Payload;inscricaoId?:string;cursor?:string;lease?:string;tentativas?:number};
+type Job={tipo:'geral'|'lembrete';data:string;expiraEm:Timestamp;payload:Payload;inscricaoId?:string;avisoId?:string;cursor?:string;lease?:string;tentativas?:number};
 const expiry=(ms:number)=>Timestamp.fromMillis(ms);
 const current=(record:{expiraEm?:Timestamp}|undefined)=>!!record?.expiraEm&&record.expiraEm.toMillis()>Date.now();
 const config=()=>{
@@ -46,11 +46,35 @@ export function queueBroadcast(db:Firestore,batch:FirebaseFirestore.WriteBatch,n
   batch.create(db.collection(queue).doc(notificationId),job);
 }
 
+export function syncNoticePush(db:Firestore,tx:FirebaseFirestore.Transaction,avisoId:string,data:FirebaseFirestore.DocumentData,previous?:FirebaseFirestore.DocumentData){
+  const job=db.collection(queue).doc(`publicacao-${avisoId}`);
+  const now=Date.now(), before=Date.parse(previous?.publicadoEm);
+  const marked=previous?.pushAviso===true;
+  if(marked) data.pushAviso=true;
+  const waiting=marked&&previous?.status==='publicado'&&before>now;
+  const date=Date.parse(data.publicadoEm);
+  const due=Math.max(now,date);
+  const until=data.expiraEm?Date.parse(data.expiraEm):Infinity;
+  if(data.status!=='publicado'||until<=due){
+    if(waiting){ tx.delete(job); delete data.pushAviso; }
+    return false;
+  }
+  // Avisos antigos já publicados não disparam por causa de uma simples edição.
+  if(!webPushEnabled()||!Number.isFinite(date)||!waiting&&(marked||previous?.status==='publicado')) return false;
+  const item:Job={
+    tipo:'geral',avisoId,data:new Date(due).toISOString(),expiraEm:expiry(Math.min(until,due+2*day)),
+    payload:{title:String(data.titulo),body:'Abra o Hope para ler o novo aviso.',path:`/conteudo/avisos/${avisoId}`,tag:`publicacao-${avisoId}`},
+  };
+  tx.set(job,item);
+  data.pushAviso=true;
+  return true;
+}
+
 type Outcome='sent'|'gone'|'retry';
 async function transmit(sub:Subscription,payload:Payload,vapid:NonNullable<ReturnType<typeof config>>):Promise<Outcome>{
   if(!allowedPushEndpoint(sub.endpoint)) return 'gone';
   try{
-    await webPush.sendNotification(sub,JSON.stringify(payload),{vapidDetails:vapid,TTL:3600,timeout:3000,urgency:'normal'});
+    await webPush.sendNotification(sub,JSON.stringify(payload),{vapidDetails:vapid,TTL:3600,timeout:3000,urgency:'normal',topic:hash(payload.tag).slice(0,32)});
     return 'sent';
   } catch(error){
     const status=(error as {statusCode?:number}).statusCode;
@@ -142,6 +166,19 @@ export function webPushRouter(db:Firestore,guard:ReturnType<typeof guards>,send=
     // Limita concorrência e tamanho da página; a próxima execução retoma o cursor.
     for(const group of [work.filter(x=>x.job.tipo==='lembrete'),work.filter(x=>x.job.tipo==='geral')]){
       for(let i=0;i<group.length;i+=4) await Promise.all(group.slice(i,i+4).map(async ({id:jobId,job})=>{
+        if(job.avisoId){
+          const notice=(await db.collection('avisos').doc(job.avisoId).get()).data();
+          const now=Date.now();
+          if(notice?.status!=='publicado'||(notice.expiraEm&&Date.parse(notice.expiraEm)<=now)){
+            await finish(jobId);
+            return;
+          }
+          if(Date.parse(notice.publicadoEm)>now){
+            await finish(jobId,{data:new Date(notice.publicadoEm).toISOString()});
+            return;
+          }
+          job.payload.title=String(notice.titulo);
+        }
         if(job.tipo==='lembrete'&&job.inscricaoId){
           const result=await deliver(job.inscricaoId,job.payload);
           if(result==='retry'&&(job.tentativas??0)<5) await finish(jobId,{tentativas:(job.tentativas??0)+1});
@@ -153,7 +190,7 @@ export function webPushRouter(db:Firestore,guard:ReturnType<typeof guards>,send=
         const deliveries=await page.get();
         for(let a=0;a<deliveries.docs.length;a+=4) await Promise.all(deliveries.docs.slice(a,a+4).map(async device=>{
           if(await deliver(device.id,job.payload)!=='retry') return;
-          const retryJob:Job={tipo:'lembrete',inscricaoId:device.id,payload:job.payload,expiraEm:job.expiraEm,
+          const retryJob:Job={tipo:'lembrete',inscricaoId:device.id,payload:job.payload,expiraEm:job.expiraEm,...(job.avisoId?{avisoId:job.avisoId}:{}),
             data:new Date(Date.now()+120_000).toISOString(),tentativas:1};
           await jobs.doc(hash(`${jobId}:${device.id}`)).set(retryJob);
         }));

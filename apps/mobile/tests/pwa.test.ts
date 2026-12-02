@@ -32,7 +32,10 @@ test('worker exibe o aviso e restringe o destino ao próprio Hope', async () => 
   await work;
   assert.equal(shown[0]?.options.data.path, '/agenda');
   assert.equal(shown[0]?.title, 'Encontro');
+  handlers.get('notificationclick')!({ waitUntil, notification: { close() {}, data: { path: '/conteudo/avisos/fixture-123' } } });
+  await work;
+  assert.equal(opened[0], 'https://hope.example.invalid/conteudo/avisos/fixture-123');
   handlers.get('notificationclick')!({ waitUntil, notification: { close() {}, data: { path: '//fora.example.invalid/' } } });
   await work;
-  assert.equal(opened[0], 'https://hope.example.invalid/');
+  assert.equal(opened[1], 'https://hope.example.invalid/');
 });

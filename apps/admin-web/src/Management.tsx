@@ -183,7 +183,7 @@ function Editor({ resource, row, profile, onBack, onSaved }: { resource: Resourc
       }
       setBusy(true);
       const result=await api<{id?:string;redefinirSenha?:boolean;enfileirado?:boolean}>(endpoint, { method: row ? resource === 'administradores' ? 'PATCH' : 'PUT' : 'POST', body });
-      onSaved(!row&&isEvent&&result?.id?`Evento criado. Código: ${result.id}.`:resource==='administradores'&&(!row||result?.redefinirSenha)?'Conta salva. A pessoa deve usar “Esqueci minha senha” com o e-mail cadastrado.':resource === 'notificacoes' ? (result?.enfileirado ? 'Aviso publicado e colocado na fila de envio.' : 'Notificação enviada.') : row ? 'Alterações salvas.' : 'Registro criado.');
+      onSaved(!row&&isEvent&&result?.id?`Evento criado. Código: ${result.id}.`:resource==='administradores'&&(!row||result?.redefinirSenha)?'Conta salva. A pessoa deve usar “Esqueci minha senha” com o e-mail cadastrado.':resource === 'notificacoes' ? (result?.enfileirado ? 'Aviso publicado e colocado na fila de envio.' : 'Notificação enviada.') : resource==='avisos'&&result?.enfileirado ? 'Aviso salvo. A notificação está na fila para a data de publicação.' : row ? 'Alterações salvas.' : 'Registro criado.');
     } catch (reason) { setError(errorMessage(reason)); }
     finally { setBusy(false); }
   }
@@ -200,6 +200,7 @@ function Editor({ resource, row, profile, onBack, onSaved }: { resource: Resourc
     <section className="panel editor">
       {viewOnly ? <>{protectedAdmin && <p className="notice">{row?.inicial ? 'A conta inicial é protegida e não pode ser alterada pelo painel.' : 'Você não pode alterar as permissões da sua própria conta.'}</p>}<Summary row={row ?? {}} /></> : <form onSubmit={submit}>
         {setup.inbox && row && <div className="inbox-message"><strong>Mensagem recebida</strong><p>{text(row.texto ?? row.descricao ?? row.pergunta)}</p>{row.categoria != null && <Badge value={row.categoria} />}</div>}
+        {resource === 'avisos' && supabaseMode && <p className="notice">Com Web Push ativo, um novo aviso em <strong>Publicado</strong> notifica quem ativou os avisos no app, na data de publicação. Rascunhos e correções de avisos que já foram ao ar não disparam notificações.</p>}
         {resource === 'notificacoes' && <p className="notice">Ao enviar, a notificação será encaminhada agora. Revise o conteúdo antes de confirmar.</p>}
         {resource === 'administradores' && supabaseMode && <p className="notice">{row?.exclusaoPendente ? 'A conta está inativa. Use Excluir para tentar finalizar a exclusão.' : row ? 'Alterar o e-mail invalida o acesso anterior. A pessoa deve redefinir a senha pelo novo endereço.' : 'Nenhum e-mail é enviado automaticamente. Oriente a pessoa a usar “Esqueci minha senha”.'}</p>}
         {isEvent && row && <div className="inbox-message"><strong>Código do evento</strong><Code code={String(row.codigo ?? idOf(row))} /><p>{text(row.quantidadeConfirmados)} confirmações · Para retirar um evento da agenda, altere o status para arquivado ou cancelado.</p></div>}
