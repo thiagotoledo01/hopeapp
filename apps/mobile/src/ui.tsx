@@ -21,8 +21,8 @@ export function Kicker({ children, color }: { children: ReactNode; color?: strin
   const { theme } = usePrefs();
   return <Text style={{ color: color ?? theme.accent, fontWeight: '800', fontSize: 11, letterSpacing: 2 }}>{children}</Text>;
 }
-export function Screen({ title, subtitle, children, back = false, admin = false, settings = false }: { title?: string; subtitle?: string; children: ReactNode; back?: boolean; admin?: boolean; settings?: boolean }) {
-  const { theme } = usePrefs();
+export function Screen({ title, subtitle, children, back = false, admin = false, settings = false, hideNotifications = false }: { title?: string; subtitle?: string; children: ReactNode; back?: boolean; admin?: boolean; settings?: boolean; hideNotifications?: boolean }) {
+  const { theme, prefsReady, update } = usePrefs();
   const pageHeading = useRef<ComponentRef<typeof Text>>(null);
   const webHeading = Platform.OS === 'web' ? { tabIndex: -1 as const } : {};
   useFocusEffect(useCallback(() => {
@@ -37,7 +37,8 @@ export function Screen({ title, subtitle, children, back = false, admin = false,
       {back && <Action icon="arrow-back" label="Voltar" onPress={() => router.canGoBack() ? router.back() : router.replace('/')} />}
       <View style={styles.logoPlate}><Image source={headerLogo} accessible={false} resizeMode="contain" style={{ width: 54, height: 54 }} /></View>
       <View style={{ flex: 1, paddingLeft: 4 }}><Text ref={title ? undefined : pageHeading} {...(!title && webHeading)} accessibilityRole={title ? undefined : 'header'} style={{ color: theme.text, fontSize: 18, lineHeight: 24, fontWeight: '800' }}>Hope App</Text>{admin && <Kicker>ADMINISTRATIVO</Kicker>}</View>
-      {!admin && <Action icon="notifications-outline" label="Notificações" onPress={() => router.push('/conteudo/notificacoes')} />}
+      {!admin && !back && <Action icon={theme.dark ? 'sunny-outline' : 'moon-outline'} label={theme.dark ? 'Ativar modo claro' : 'Ativar modo escuro'} disabled={!prefsReady} onPress={() => update((p) => ({ ...p, mode: p.mode === 'dark' ? 'light' : 'dark' }))} />}
+      {!admin && !hideNotifications && <Action icon="notifications-outline" label="Notificações" onPress={() => router.push('/conteudo/notificacoes')} />}
       {settings && <Action icon="settings-outline" label="Configurações" onPress={() => router.push('/configuracoes')} />}
     </View></View>
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>

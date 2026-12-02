@@ -67,6 +67,7 @@ export function ResourceList({ resource, embedded = false }: { resource: PublicR
   });
   const [title, subtitle] = catalog[resource];
   const content = <>
+    {resource === 'notificacoes' && <Row title="Configurar avisos por push" subtitle="Ative ou desative as notificações neste aparelho" icon="settings-outline" onPress={() => router.push('/configuracoes')} />}
     {(resource === 'perguntas' || resource === 'sugestoes') && <Submission resource={resource} />}
     {resource === 'sugestoes' && <Copy muted>A equipe do Hope analisa as sugestões recebidas. Seu envio não fica visível para outros membros.</Copy>}
     {!!filters.length && <Chips values={['Todos', ...filters]} current={selected} select={setSelected} />}
@@ -82,7 +83,7 @@ export function ResourceList({ resource, embedded = false }: { resource: PublicR
     })}
     {list.hasNextPage && <Button label="Carregar mais" variant="secondary" busy={list.isFetchingNextPage} onPress={() => void list.fetchNextPage()} />}
   </>;
-  return embedded ? content : <Screen title={title} subtitle={subtitle} back>{content}</Screen>;
+  return embedded ? content : <Screen title={title} subtitle={subtitle} back hideNotifications={resource === 'notificacoes'}>{content}</Screen>;
 }
 
 function Submission({ resource }: { resource: 'perguntas' | 'sugestoes' }) {
