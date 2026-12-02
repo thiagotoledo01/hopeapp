@@ -1,12 +1,21 @@
 import { router } from '../../src/navigation';
-import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Platform, Pressable, View, type ViewStyle } from 'react-native';
 import { dateOf, displayDate, field, type Item } from '../../src/api';
+import { calendarCategories, calendarCategory, calendarColors, calendarFill, type CalendarCategory } from '../../src/calendar-colors';
 import { ContentRow, publicPath, rows, todayKey, useList } from '../../src/member';
 import { usePrefs } from '../../src/state';
 import { Action, Button, Card, Copy, Feedback, Screen } from '../../src/ui';
 
 const eventDay = (item: Item) => (field(item, 'data') || dateOf(item)).slice(0, 10);
+const noticeDay = (item: Item) => field(item, 'diaCalendario');
+
+function useCalendarPages(list: ReturnType<typeof useList>) {
+  const { hasNextPage, isFetching, isError, fetchNextPage } = list;
+  useEffect(() => {
+    if (hasNextPage && !isFetching && !isError) void fetchNextPage();
+  }, [hasNextPage, isFetching, isError, fetchNextPage]);
+}
 
 export default function Agenda() {
   const { theme } = usePrefs();
@@ -14,17 +23,31 @@ export default function Agenda() {
   const [day, setDay] = useState(todayKey());
   const days = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
   const monthKey = todayKey(month).slice(0, 7);
-  const events = useList('eventos', { de: `${monthKey}-01`, ate: `${monthKey}-${days}`, limit: '50' });
+  const period = { de: `${monthKey}-01`, ate: `${monthKey}-${days}`, limit: '50' };
+  const events = useList('eventos', period);
+  const notices = useList('avisos', period);
+  useCalendarPages(events);
+  useCalendarPages(notices);
   const items = rows(events);
   const onDay = items.filter((i) => eventDay(i) === day);
+  const noticeItems = rows(notices);
+  const noticesOnDay = noticeItems.filter((i) => noticeDay(i) === day);
+  const markers = new Map<string, Set<CalendarCategory>>();
+  const mark = (key: string, category: CalendarCategory) => {
+    const categories = markers.get(key) ?? new Set<CalendarCategory>();
+    categories.add(category);
+    markers.set(key, categories);
+  };
+  for (const item of items) if (item.status === 'publicado') mark(eventDay(item), calendarCategory('eventos', field(item, 'categoria')));
+  for (const item of noticeItems) mark(noticeDay(item), calendarCategory('avisos', field(item, 'categoria')));
   const upcoming = items.filter((i) => eventDay(i).startsWith(monthKey) && eventDay(i) !== day).sort((a, b) => dateOf(a).localeCompare(dateOf(b)));
   const weeks = Math.ceil((month.getDay() + days) / 7);
   function move(amount: number) {
     const next = new Date(month.getFullYear(), month.getMonth() + amount, 1);
     setMonth(next); setDay(todayKey(next));
   }
-  return <Screen title="Agenda" subtitle="Organize-se para participar dos próximos encontros.">
-    <Card>
+  return <Screen title="Agenda" subtitle="Toque em um dia para ver os avisos e eventos.">
+    <Card style={{ padding: 12 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}><Action icon="chevron-back" label="Mês anterior" onPress={() => move(-1)} /><Copy bold>{month.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })}</Copy><Action icon="chevron-forward" label="Próximo mês" onPress={() => move(1)} /></View>
       <View style={{ flexDirection: 'row' }}>{['D', 'S', 'T', 'Q', 'Q', 'S', 'S'].map((d, i) => <View key={i} style={{ flex: 1, alignItems: 'center' }}><Copy muted size={12}>{d}</Copy></View>)}</View>
       {Array.from({ length: weeks }, (_, week) => <View key={week} style={{ flexDirection: 'row' }}>
@@ -32,18 +55,31 @@ export default function Agenda() {
           const n = week * 7 + cell - month.getDay() + 1;
           if (n < 1 || n > days) return <View key={cell} style={{ flex: 1 }} />;
           const key = `${monthKey}-${String(n).padStart(2, '0')}`;
-          const marked = items.some((i) => eventDay(i) === key);
-          return <Pressable key={cell} accessibilityRole="button" accessibilityLabel={`${displayDate(key)}${marked ? ', com eventos' : ''}`} accessibilityState={{ selected: day === key }} onPress={() => setDay(key)} style={{ flex: 1, alignItems: 'center', paddingVertical: 5, minHeight: 37, borderRadius: 12, backgroundColor: day === key ? '#7332C1' : key === todayKey() ? theme.soft : 'transparent' }}>
-            <Copy size={14} bold={day === key || marked} color={day === key ? '#FFF' : undefined}>{n}</Copy>{marked && <View style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: day === key ? '#FFF' : theme.accent }} />}
+          const categories = markers.get(key);
+          const { color, gradient } = calendarFill(categories ?? []);
+          const selected = day === key;
+          const today = key === todayKey();
+          const blend = gradient ? (Platform.OS === 'web' ? { backgroundImage: gradient } : { experimental_backgroundImage: gradient }) as ViewStyle : undefined;
+          return <Pressable key={cell} accessibilityRole="button" accessibilityLabel={[displayDate(key), today ? 'hoje' : '', ...(categories ?? [])].filter(Boolean).join(', ')} accessibilityState={{ selected }} onPress={() => setDay(key)} style={{ flex: 1, minHeight: 44, padding: 2 }}>
+            <View style={[{ flex: 1, justifyContent: 'center', alignItems: 'center', borderRadius: 11, borderWidth: 2, borderColor: selected ? theme.accent : 'transparent', backgroundColor: color ?? (selected || today ? theme.soft : 'transparent') }, blend]}>
+              <Copy size={15} bold={selected || today || !!color} color={color ? '#21132E' : selected || today ? theme.accent : undefined}>{n}</Copy>
+            </View>
           </Pressable>;
         })}
       </View>)}
+      <View style={{ borderTopWidth: 1, borderColor: theme.line, paddingTop: 10, flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+        {calendarCategories.map(category => <View key={category} style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+          <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: calendarColors[category] }} /><Copy size={12}>{category}</Copy>
+        </View>)}
+      </View>
     </Card>
     <Copy bold size={19}>Eventos do dia</Copy><Copy muted>{displayDate(day)}</Copy>
-    <Feedback loading={events.isPending} error={events.error} retry={() => void events.refetch()} empty={!onDay.length ? 'Nenhum evento disponível para este dia.' : undefined} />
+    <Feedback loading={events.isPending || events.isFetchingNextPage} error={events.error} retry={() => void (events.isFetchNextPageError ? events.fetchNextPage() : events.refetch())} empty={!onDay.length ? 'Nenhum evento disponível para este dia.' : undefined} />
     {onDay.map((item) => <ContentRow key={item.id} item={item} resource="eventos" />)}
+    <Copy bold size={19}>Avisos do dia</Copy>
+    <Feedback loading={notices.isPending || notices.isFetchingNextPage} error={notices.error} retry={() => void (notices.isFetchNextPageError ? notices.fetchNextPage() : notices.refetch())} empty={!noticesOnDay.length ? 'Nenhum aviso publicado neste dia.' : undefined} />
+    {noticesOnDay.map((item) => <ContentRow key={item.id} item={item} resource="avisos" />)}
     {!!upcoming.length && <><Copy bold size={19}>Mais eventos do mês</Copy>{upcoming.map((item) => <ContentRow key={item.id} item={item} resource="eventos" />)}</>}
-    {events.hasNextPage && <Button label="Carregar mais eventos" variant="secondary" busy={events.isFetchingNextPage} onPress={() => void events.fetchNextPage()} />}
     <Button label="Ver todos no Hopiou" icon="people-outline" onPress={() => router.push(publicPath('eventos'))} />
   </Screen>;
 }

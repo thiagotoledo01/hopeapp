@@ -8,6 +8,7 @@ import { router } from './navigation';
 
 export type IconName = ComponentProps<typeof Ionicons>['name'];
 export const logo = require('../assets/logo hope.png');
+const headerLogo = require('../public/hope-192.png');
 export function Icon({ name, size = 22, color }: { name: IconName; size?: number; color?: string }) {
   const { theme } = usePrefs();
   return <Ionicons name={name} size={size} color={color ?? theme.accent} accessible={false} accessibilityElementsHidden importantForAccessibility="no" aria-hidden />;
@@ -34,8 +35,8 @@ export function Screen({ title, subtitle, children, back = false, admin = false,
   return <SafeAreaView edges={['top', 'left', 'right']} style={{ flex: 1, backgroundColor: theme.bg }}>
     <View style={{ borderBottomWidth: 1, borderColor: theme.line, backgroundColor: theme.surface }}><View style={styles.header}>
       {back && <Action icon="arrow-back" label="Voltar" onPress={() => router.canGoBack() ? router.back() : router.replace('/')} />}
-      <Image source={logo} accessible={false} resizeMode="contain" style={{ width: 40, height: 40 }} />
-      <View style={{ flex: 1, paddingLeft: 8 }}><Text ref={title ? undefined : pageHeading} {...(!title && webHeading)} accessibilityRole={title ? undefined : 'header'} style={{ color: theme.text, fontSize: 18, lineHeight: 24, fontWeight: '700' }}>Hope App</Text>{admin && <Kicker>ADMINISTRATIVO</Kicker>}</View>
+      <View style={styles.logoPlate}><Image source={headerLogo} accessible={false} resizeMode="contain" style={{ width: 54, height: 54 }} /></View>
+      <View style={{ flex: 1, paddingLeft: 4 }}><Text ref={title ? undefined : pageHeading} {...(!title && webHeading)} accessibilityRole={title ? undefined : 'header'} style={{ color: theme.text, fontSize: 18, lineHeight: 24, fontWeight: '800' }}>Hope App</Text>{admin && <Kicker>ADMINISTRATIVO</Kicker>}</View>
       {!admin && <Action icon="notifications-outline" label="Notificações" onPress={() => router.push('/conteudo/notificacoes')} />}
       {settings && <Action icon="settings-outline" label="Configurações" onPress={() => router.push('/configuracoes')} />}
     </View></View>
@@ -83,6 +84,7 @@ export function Feedback({ loading, error, retry, empty }: { loading?: boolean; 
 }
 export const styles = StyleSheet.create({
   header: { minHeight: 66, width: '100%', maxWidth: 680, alignSelf: 'center', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 18, gap: 8 },
+  logoPlate: { width: 40, height: 40, borderRadius: 11, backgroundColor: '#030303', overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   content: { padding: 18, gap: 18, width: '100%', alignSelf: 'center', maxWidth: 680, paddingBottom: 36 },
   card: { borderWidth: 1, borderRadius: 22, padding: 16, gap: 10 },
   row: { borderWidth: 1, borderRadius: 17, padding: 12, flexDirection: 'row', alignItems: 'center', gap: 11, minHeight: 60 },

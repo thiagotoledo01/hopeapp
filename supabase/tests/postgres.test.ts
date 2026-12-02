@@ -89,6 +89,23 @@ test('Migração PostgreSQL e Hope API no modo Supabase',async t=>{
     assert.equal(empty.status,200);
     assert.equal(empty.body.data,null);
   }
+  await t.test('Agenda filtra avisos publicados pela data local e pagina sem expor rascunhos',async()=>{
+    const date=new Intl.DateTimeFormat('sv-SE',{timeZone:process.env.HOPE_TIME_ZONE||'America/Sao_Paulo'});
+    const fixture={descricao:'Aviso de teste da Agenda',categoria:'Oração',status:'publicado'};
+    const visibleNotice=await call('/admin/avisos','POST',{...fixture,titulo:'Aviso às 23h',publicadoEm:'2026-01-08T02:00:00Z'},'local-fixture');
+    const another=await call('/admin/avisos','POST',{...fixture,titulo:'Outro aviso',publicadoEm:'2026-01-08T01:30:00Z'},'local-fixture');
+    await call('/admin/avisos','POST',{...fixture,titulo:'Rascunho',status:'rascunho',publicadoEm:'2026-01-08T02:00:00Z'},'local-fixture');
+    const day=date.format(new Date('2026-01-08T02:00:00Z'));
+    const url=`/avisos?de=${day}&ate=${day}&limit=1`;
+    const first=await call(url);
+    assert.equal(first.status,200,JSON.stringify(first.body));
+    assert.equal(first.body.data.items[0].id,visibleNotice.body.data.id);
+    assert.equal(first.body.data.items[0].diaCalendario,day);
+    const next=await call(`${url}&cursor=${encodeURIComponent(first.body.data.nextCursor)}`);
+    assert.deepEqual(next.body.data.items.map((item:{id:string})=>item.id),[another.body.data.id]);
+    const outside=await call('/avisos?de=2025-10-01&ate=2025-10-31');
+    assert.deepEqual(outside.body.data.items,[]);
+  });
   await t.test('Web Push: permissão, fila, entrega, lembretes e retirada do consentimento',async subtest=>{
     const env={
       HOPE_VAPID_PUBLIC_KEY:'A'.repeat(87),HOPE_VAPID_PRIVATE_KEY:'A'.repeat(43),

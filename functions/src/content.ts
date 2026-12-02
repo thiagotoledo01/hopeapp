@@ -70,13 +70,22 @@ const retention=(resource:string,status:string)=>{
 };
 
 const listOrder=(resource:string)=>resource==='eventos'?{field:'data',direction:'asc' as const}:resource==='galeria'?{field:'data',direction:'desc' as const}:resource==='avisos'?{field:'publicadoEm',direction:'desc' as const}:undefined;
+const shiftDay=(day:string,days:number)=>new Date(Date.parse(`${day}T00:00:00Z`)+days*86_400_000).toISOString().split('T')[0];
 async function list(query:Query, input:unknown, displayable:(row:DocumentData)=>boolean=()=>true, order?:{field:string,direction:'asc'|'desc'}) {
   const {limit,cursor,q,status,categoria,de,ate}=listParams.parse(input);
   const search=q?.toLocaleLowerCase('pt-BR');
+  const noticeCalendar=order?.field==='publicadoEm'&&!!(de||ate);
+  const calendarFormat=noticeCalendar?new Intl.DateTimeFormat('sv-SE',{timeZone:timeZone()}):undefined;
   if(de||ate){
-    if(order?.field!=='data') throw new ApiError(400,'PERIODO','O filtro de período só se aplica a eventos e galerias.');
-    if(de) query=query.where('data','>=',de);
-    if(ate) query=query.where('data','<=',ate);
+    if(!noticeCalendar&&order?.field!=='data') throw new ApiError(400,'PERIODO','O filtro de período só se aplica a avisos, eventos e galerias.');
+    if(noticeCalendar){
+      // ISO timestamps may retain an explicit offset. Fetch a padded date range, then check the Hope calendar day.
+      if(de) query=query.where('publicadoEm','>=',shiftDay(de,-2));
+      if(ate) query=query.where('publicadoEm','<=',shiftDay(ate,3));
+    }else{
+      if(de) query=query.where('data','>=',de);
+      if(ate) query=query.where('data','<=',ate);
+    }
   }
   let ordered=order?query.orderBy(order.field,order.direction).orderBy(FieldPath.documentId(),order.direction):query.orderBy(FieldPath.documentId());
   if(cursor){
@@ -96,8 +105,11 @@ async function list(query:Query, input:unknown, displayable:(row:DocumentData)=>
     const doc=page.docs[i];
     const row=doc.data();
     nextCursor=order?Buffer.from(`${row[order.field]}|${doc.id}`).toString('base64url'):doc.id;
+    const publication=calendarFormat?Date.parse(row.publicadoEm):NaN;
+    const diaCalendario=calendarFormat&&Number.isFinite(publication)?calendarFormat.format(publication):undefined;
+    if(noticeCalendar&&(!diaCalendario||(de&&diaCalendario<de)||(ate&&diaCalendario>ate))) continue;
     if(displayable(row)&&(!status||row.status===status)&&(!categoria||row.categoria===categoria)&&
-      (!search||[row.titulo,row.descricao,row.texto,row.codigo,row.eventoCodigo,row.categoria].some(v=>typeof v==='string'&&v.toLocaleLowerCase('pt-BR').includes(search)))) items.push({...serialize(row),id:doc.id});
+      (!search||[row.titulo,row.descricao,row.texto,row.codigo,row.eventoCodigo,row.categoria].some(v=>typeof v==='string'&&v.toLocaleLowerCase('pt-BR').includes(search)))) items.push({...serialize(row),id:doc.id,...(diaCalendario?{diaCalendario}:{})});
     if(items.length>=limit) return {items,nextCursor:i+1<page.docs.length||page.size===Math.min(limit*5+1,251)?nextCursor:null};
   }
   return {items,nextCursor:page.size===Math.min(limit*5+1,251)?nextCursor:null};

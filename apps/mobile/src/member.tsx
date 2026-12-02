@@ -125,6 +125,7 @@ export function ResourceDetail({ resource, id }: { resource: PublicResource; id:
   const [linkError, setLinkError] = useState('');
   const item = query.data && isCurrent(query.data) && (!(query.error instanceof ApiError) || ![403,404].includes(query.error.status)) ? query.data : undefined;
   const image = item && field(item, 'imagem', 'imagemUrl');
+  const event = resource === 'eventos' || resource === 'hope-fit';
   function open(url: string) {
     if (!/^https:\/\//i.test(url)) return;
     void Linking.openURL(url).catch(() => setLinkError('Não foi possível abrir o link.'));
@@ -132,18 +133,20 @@ export function ResourceDetail({ resource, id }: { resource: PublicResource; id:
   return <Screen title={item ? titleOf(item) : catalog[resource][0]} back>
     <Feedback loading={query.isPending} error={query.error} retry={() => void query.refetch()} />
     {item && <>
-      {!!image && <Image source={{ uri: image }} style={{ height: 220, borderRadius: 18 }} resizeMode="cover" />}
+      {!event && !!image && <Image source={{ uri: image }} style={{ height: 220, borderRadius: 18 }} resizeMode="cover" />}
       <Card>
         <Kicker>{field(item, 'categoria') || catalog[resource][0]}</Kicker>
         {!!dateOf(item) && <Copy bold>{[displayDate(field(item, 'data') || dateOf(item)), field(item, 'horario'), field(item, 'local')].filter(Boolean).join(' · ')}</Copy>}
-        {!!descriptionOf(item) && <Copy>{descriptionOf(item)}</Copy>}
+        {!event && !!descriptionOf(item) && <Copy>{descriptionOf(item)}</Copy>}
         {!!field(item, 'resposta') && <><Kicker>RESPOSTA</Kicker><Copy>{field(item, 'resposta')}</Copy></>}
         {resource === 'oracoes' && field(item, 'texto') !== descriptionOf(item) && <Copy>{field(item, 'texto')}</Copy>}
       </Card>
+      {event && item.status === 'publicado' && <EventReminder item={item} />}
+      {event && !!image && <Image source={{ uri: image }} style={{ height: 220, borderRadius: 18 }} resizeMode="cover" />}
+      {event && !!descriptionOf(item) && <Card><Copy>{descriptionOf(item)}</Copy></Card>}
       {resource === 'pocket' && <PocketDetails item={item} />}
       {resource === 'novenas' && <Novena item={item} />}
-      {(resource === 'eventos' || resource === 'hope-fit') && item.status === 'publicado' && <EventReminder item={item} />}
-      {(resource === 'eventos' || resource === 'hope-fit') && <Presence item={item} />}
+      {event && <Presence item={item} />}
       {resource === 'avisos' && item.confirmacaoHabilitada === true && !!field(item, 'eventoCodigo') && <Button label="Ver evento e confirmar presença" icon="calendar-outline" onPress={() => router.push(publicPath('eventos', field(item, 'eventoCodigo')))} />}
       {resource === 'notificacoes' && <Button label="Abrir área indicada" variant="secondary" onPress={() => {
         const target = field(item, 'destino');
@@ -198,7 +201,7 @@ function EventReminder({ item }: { item: Item }) {
         <Button variant="secondary" icon="settings-outline" label="Abrir Configurações" onPress={() => router.push('/configuracoes')} />
       </> : <>
         <Copy muted>{displayDate(timing.when.toISOString(), true)} · horário neste aparelho</Copy>
-        <Button variant="secondary" icon="alarm-outline" label="Lembrar uma hora antes" busy={busy} disabled={!prefsReady} onPress={() => void change()} />
+        <Button icon="alarm-outline" label="Lembrar uma hora antes" busy={busy} disabled={!prefsReady} onPress={() => void change()} />
       </>}
     {!!message && <Copy muted>{message}</Copy>}
   </Card>;
