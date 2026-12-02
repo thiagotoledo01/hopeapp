@@ -29,9 +29,11 @@
     "react":"$react",
     "react-dom":"$react-dom",
     "@grpc/grpc-js":"^1.14.7",
+    "cross-spawn":"^7.1.2",
     "decode-uri-component":"^0.5.1",
     "postcss":"^8.5.34",
     "image-size":"^2.2.0",
+    "tar":"^8.0.5",
     "firebase-admin":{"@firebase/database-compat":"2.1.7"}
   }
 }
