@@ -6,6 +6,7 @@ import { AppState, Image, Linking, Platform, Pressable, Share, View } from 'reac
 import { ApiError, api, asPage, dateOf, descriptionOf, displayDate, field, text, titleOf, type Item, type Page } from './api';
 import { catalog, type PublicResource } from './catalog';
 import { readingDay, type DailyReadingDay } from './daily-sources';
+import { eventReminderTime } from './event-reminder';
 import { cancelReminder, scheduleReminder } from './notifications';
 import { readPresence, writePresence, type DevicePresence } from './presence-store';
 import { usePrefs } from './state';
@@ -141,8 +142,8 @@ export function ResourceDetail({ resource, id }: { resource: PublicResource; id:
       </Card>
       {resource === 'pocket' && <PocketDetails item={item} />}
       {resource === 'novenas' && <Novena item={item} />}
-      {(resource === 'eventos' || resource === 'hope-fit') && <Presence item={item} />}
       {(resource === 'eventos' || resource === 'hope-fit') && item.status === 'publicado' && <EventReminder item={item} />}
+      {(resource === 'eventos' || resource === 'hope-fit') && <Presence item={item} />}
       {resource === 'avisos' && item.confirmacaoHabilitada === true && !!field(item, 'eventoCodigo') && <Button label="Ver evento e confirmar presença" icon="calendar-outline" onPress={() => router.push(publicPath('eventos', field(item, 'eventoCodigo')))} />}
       {resource === 'notificacoes' && <Button label="Abrir área indicada" variant="secondary" onPress={() => {
         const target = field(item, 'destino');
@@ -156,13 +157,13 @@ export function ResourceDetail({ resource, id }: { resource: PublicResource; id:
   </Screen>;
 }
 function EventReminder({ item }: { item: Item }) {
-  const { prefs, update } = usePrefs();
+  const { prefs, prefsReady, update } = usePrefs();
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const code = field(item, 'codigo') || item.id;
   const reminder = prefs.eventReminders[code];
-  const when = new Date(Date.parse(field(item, 'inicioEm')) - 60 * 60 * 1000);
-  if (!reminder && !(when.valueOf() > Date.now())) return null;
+  const timing = eventReminderTime(field(item, 'inicioEm'));
+  const webInactive = Platform.OS === 'web' && !prefs.notifications;
   async function change() {
     setBusy(true);
     setMessage('');
@@ -176,14 +177,31 @@ function EventReminder({ item }: { item: Item }) {
         });
         setMessage('Lembrete removido.');
       } else {
-        const id = await scheduleReminder(titleOf(item), 'Seu evento começa em uma hora.', when);
+        const latest = eventReminderTime(field(item, 'inicioEm'));
+        if (latest.state !== 'disponivel') { setMessage('O horário para agendar esse lembrete já passou.'); return; }
+        const id = await scheduleReminder(titleOf(item), 'Seu evento começa em uma hora.', latest.when);
         update((p) => ({ ...p, eventReminders: { ...p.eventReminders, [code]: id } }));
         setMessage('Lembrete agendado para uma hora antes do evento.');
       }
     } catch (error) { setMessage(error instanceof Error ? error.message : 'Não foi possível alterar o lembrete.'); }
     finally { setBusy(false); }
   }
-  return <Card><Button variant="secondary" icon="alarm-outline" label={reminder ? 'Remover lembrete' : 'Lembrar uma hora antes'} busy={busy} onPress={() => void change()} />{!!message && <Copy muted>{message}</Copy>}</Card>;
+  return <Card>
+    <Kicker>LEMBRETE DO EVENTO</Kicker>
+    {reminder ? <>
+      <Copy muted>Você ativou um lembrete para este evento neste aparelho.</Copy>
+      <Button variant="secondary" icon="alarm-outline" label="Remover lembrete" busy={busy} onPress={() => void change()} />
+    </> : timing.state === 'sem-horario' ? <Copy muted>Não há horário definido para agendar o lembrete.</Copy> :
+      timing.state === 'encerrado' ? <Copy muted>O horário do lembrete já passou. Para ativá-lo, o evento precisa começar daqui a mais de uma hora.</Copy> :
+      webInactive && prefsReady ? <>
+        <Copy muted>Ative os avisos por push neste aparelho para receber o lembrete.</Copy>
+        <Button variant="secondary" icon="settings-outline" label="Abrir Configurações" onPress={() => router.push('/configuracoes')} />
+      </> : <>
+        <Copy muted>{displayDate(timing.when.toISOString(), true)} · horário neste aparelho</Copy>
+        <Button variant="secondary" icon="alarm-outline" label="Lembrar uma hora antes" busy={busy} disabled={!prefsReady} onPress={() => void change()} />
+      </>}
+    {!!message && <Copy muted>{message}</Copy>}
+  </Card>;
 }
 function PocketDetails({ item }: { item: Item }) {
   const sections = [['tema', 'Tema'], ['pregador', 'Pregador'], ['condutor', 'Condutor'], ['topicos', 'Tópicos'], ['referencias', 'Referências'], ['frases', 'Frases'], ['reflexao', 'Reflexão'], ['recados', 'Recados']] as const;

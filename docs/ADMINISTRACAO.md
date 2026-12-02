@@ -7,3 +7,10 @@
 5. Cole o resumo do NotebookLM manualmente em Hope Pocket; revise, dê crédito e publique nomes só com autorização. Adicione galerias públicas autorizadas por HTTPS. Não faça upload de álbuns no Firebase.
 6. Envie notificações destinadas a todos, sem conteúdo privado. Disparos reais devem ser ensaiados em projeto separado, com inscrição de dispositivos de teste.
 7. Revise periodicamente acessos, configurações do WhatsApp, backups, referências, logs e retenção editorial. Não use o reset para descobrir se uma conta existe.
+
+## Abas de oração e lembretes
+
+- **Liturgia e Evangelho:** tela editorial legada. A Liturgia Diária do app é automática; a equipe não precisa preencher essa aba.
+- **Orações:** publique roteiros e textos de oração para o grupo (por exemplo, uma oração para um encontro ou um roteiro de terço).
+- **Intenções de oração:** publique intenções coletivas, sem nomes de terceiros nem informações sensíveis. Não é uma caixa de pedidos privados de membros.
+- **Agenda:** publicar um evento não envia uma notificação geral. No app, abra o evento e use **Lembrar uma hora antes** enquanto ainda faltar mais de uma hora. Para anunciar um novo encontro a todos que ativaram o push, publique um **Aviso** pelo painel.
