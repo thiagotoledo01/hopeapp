@@ -1,23 +1,28 @@
 # Contexto: raiz do monorepo. Nenhuma credencial no build.
-FROM node:22-bookworm-slim AS builder
+FROM node:22-bookworm-slim AS workspace
 WORKDIR /workspace
 COPY package.json package-lock.json ./
-COPY functions/package.json functions/package-lock.json functions/
+COPY functions/package.json functions/
 COPY packages/shared/package.json packages/shared/
 COPY apps/admin-web/package.json apps/admin-web/
 COPY apps/mobile/package.json apps/mobile/
+
+FROM workspace AS builder
 RUN npm ci --workspace @hope/functions --include-workspace-root=false
 COPY functions/src functions/src
 COPY functions/tsconfig.json functions/
 COPY packages/shared/src packages/shared/src
 RUN npm run api:supabase:build
 
+FROM workspace AS production-deps
+RUN npm ci --workspace @hope/functions --include-workspace-root=false --omit=dev
+
 FROM node:22-bookworm-slim
-WORKDIR /app
+WORKDIR /workspace/functions
 ENV NODE_ENV=production HOST=0.0.0.0 PORT=8080
-COPY functions/package.json functions/package-lock.json /app/
-RUN npm ci --omit=dev --workspaces=false
+COPY --from=production-deps /workspace /workspace
 COPY --from=builder /workspace/functions/lib/supabase ./lib/supabase
+RUN node --check lib/supabase/server.cjs && node -e "for (const name of ['express', 'pg', 'parse5', 'web-push', '@supabase/supabase-js']) require.resolve(name)"
 USER node
 EXPOSE 8080
 CMD ["node","lib/supabase/server.cjs"]
