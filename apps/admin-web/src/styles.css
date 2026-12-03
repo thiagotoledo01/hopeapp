@@ -203,6 +203,10 @@ td.row-title .list-icon { display: inline-grid; margin-right: 7px; vertical-alig
 input[type="checkbox"] { accent-color: var(--primary); width: 16px; height: 16px; }
 .field-group { min-inline-size: 0; border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
 .field-group legend { font-size: 13px; font-weight: 760; padding: 0 5px; }
+.event-picker { display: grid; gap: 8px; }
+.event-picker small { color: var(--muted); }
+.event-picker .field-error { color: var(--danger); }
+.answer-moderation { margin-top: 12px; }
 .day-card { background: var(--hover); border-radius: 9px; padding: 9px; margin-bottom: 8px; }
 .day-title { display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; }
 .day-title .icon-button { width: 29px; height: 29px; }

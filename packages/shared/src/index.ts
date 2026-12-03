@@ -25,11 +25,10 @@ const status = z.enum(['rascunho','publicado','arquivado']).default('rascunho');
 const common = {titulo:name,descricao:description,status,imagem:https.optional()};
 const reading = z.strictObject({referencia:text(160),texto:text(16000)});
 const announcement = z.strictObject({
-  ...common,categoria:z.enum(noticeCategories),autor:name.optional(),prioridade:z.enum(['normal','importante','urgente']).default('normal'),
-  fixado:z.boolean().default(false),publicadoEm:instant.optional(),expiraEm:instant.optional(),eventoCodigo:code.optional(),
+  titulo:name,descricao:description,status:z.enum(['publicado','rascunho','arquivado']).default('publicado'),categoria:z.enum(noticeCategories),autor:name.optional(),prioridade:z.enum(['normal','importante','urgente']).default('normal'),
+  fixado:z.boolean().default(false),expiraEm:z.union([date,instant]).optional(),eventoCodigo:code.optional(),
   confirmacaoHabilitada:z.boolean().default(false),
-}).refine(v => !v.confirmacaoHabilitada || v.eventoCodigo, {message:'Vincule um evento para habilitar a confirmação.',path:['eventoCodigo']})
-  .refine(v=>!v.publicadoEm || !v.expiraEm || Date.parse(v.expiraEm)>Date.parse(v.publicadoEm), {message:'A expiração deve ser posterior à publicação.',path:['expiraEm']});
+}).refine(v => !v.confirmacaoHabilitada || v.eventoCodigo, {message:'Vincule um evento para habilitar a confirmação.',path:['eventoCodigo']});
 const event = z.strictObject({
   ...common, status:z.enum(['rascunho','publicado','cancelado','arquivado']).default('rascunho'),
   categoria:z.enum(eventCategories), atividade:z.enum(fitCategories).optional(),data:date,
@@ -38,6 +37,13 @@ const event = z.strictObject({
   prazoConfirmacao:instant.optional(),confirmacaoHabilitada:z.boolean().default(false),
 }).refine(v=>v.categoria!=='Hope Fit'||v.atividade,{message:'Escolha o tipo de atividade.',path:['atividade']});
 export const submission = z.strictObject({texto:z.string().trim().min(10).max(500), categoria:text(60).optional()});
+export const communityAnswer = submission.pick({texto:true});
+export function noticeExpiryDay(value:unknown, zone='America/Sao_Paulo'){
+  if(typeof value!=='string') return '';
+  if(date.safeParse(value).success) return value;
+  const end=Date.parse(value);
+  return Number.isFinite(end)?new Intl.DateTimeFormat('sv-SE',{timeZone:zone}).format(end-1):'';
+}
 export const schemas = {
   avisos:announcement,
   eventos:event,
@@ -45,8 +51,8 @@ export const schemas = {
   oracoes:z.strictObject({...common,categoria:z.enum(prayerCategories),texto:text(16000)}),
   intencoes:z.strictObject(common),
   novenas:z.strictObject({...common,introducao:description,instrucoes:description,dias:z.array(z.strictObject({oracao:description,reflexao:description})).min(1).max(31)}),
-  galeria:z.strictObject({...common,descricao:description.optional(),data:date,eventoCodigo:code.optional(),categoria:z.enum(eventCategories),url:https}),
-  perguntas:z.strictObject({resposta:text(6000).optional(),status:z.enum(['pendente','publicado','arquivado','rejeitado'])}).refine(v=>v.status!=='publicado'||v.resposta,{path:['resposta'],message:'Escreva a resposta antes de publicar.'}),
+  galeria:z.strictObject({url:https}),
+  perguntas:z.strictObject({resposta:text(6000).optional(),status:z.enum(['pendente','publicado','arquivado','rejeitado'])}),
   sugestoes:z.strictObject({status:z.enum(['nao_lida','lida','em_analise','aceita','concluida','arquivada'])}),
   liturgia:z.strictObject({titulo:name,data:date,tempo:name,cor:name,primeiraLeitura:reading,salmo:reading,segundaLeitura:reading.optional(),evangelho:reading,reflexao:description.optional(),fonte:https,status}),
   termos:z.strictObject({termo:z.string().trim().min(3).max(40),nivel:z.enum(['suspeito','bloqueado'])}),

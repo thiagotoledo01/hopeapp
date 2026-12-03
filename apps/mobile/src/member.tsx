@@ -1,4 +1,4 @@
-import { eventCategories, prayerCategories, submission, questionCategories, suggestionCategories, fitCategories } from '@hope/shared';
+import { communityAnswer, eventCategories, prayerCategories, submission, questionCategories, suggestionCategories, fitCategories } from '@hope/shared';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from './navigation';
 import { useEffect, useRef, useState } from 'react';
@@ -50,23 +50,41 @@ export function ContentRow({ resource, item }: { resource: PublicResource; item:
     const category = calendarCategory('avisos', field(item, 'categoria'));
     return <Row title={titleOf(item)} subtitle={descriptionOf(item)} meta={detail} icon={noticeIcons[category]} tone={calendarColors[category]} onPress={open} />;
   }
-  if (image && (['pocket', 'galeria', 'novenas', 'eventos', 'hope-fit'] as string[]).includes(resource)) return <Pressable accessibilityRole="button" onPress={open}>
+  if (resource === 'perguntas') {
+    const total = (field(item, 'resposta') ? 1 : 0) + (Number(item.quantidadeRespostasComunidade) || 0);
+    return <Row title={titleOf(item)} subtitle={`${total} ${total === 1 ? 'resposta' : 'respostas'}`} icon={icon} tone={tone} onPress={open} />;
+  }
+  if (image && (['pocket', 'novenas', 'eventos', 'hope-fit'] as string[]).includes(resource)) return <Pressable accessibilityRole="button" onPress={open}>
     <Card style={{ padding: 0, overflow: 'hidden' }}><Image source={{ uri: image }} accessibilityIgnoresInvertColors style={{ height: 150, width: '100%' }} /><View style={{ paddingHorizontal: 14, paddingBottom: 14, gap: 4 }}><Kicker>{field(item, 'categoria') || title}</Kicker><Copy size={19} bold>{titleOf(item)}</Copy><Copy size={13} muted>{detail || descriptionOf(item)}</Copy></View></Card>
   </Pressable>;
-  const subtitle = detail || descriptionOf(item).slice(0, 120) || field(item, 'categoria', 'status');
+  const feast = resource === 'novenas' && field(item, 'festa');
+  const subtitle = feast ? `Próxima festa: ${displayDate(feast)}` : detail || descriptionOf(item).slice(0, 120) || field(item, 'categoria', 'status');
   return <Row title={titleOf(item)} subtitle={resource === 'notificacoes' && !prefs.read.includes(id) ? ['Nova', subtitle].filter(Boolean).join(' · ') : subtitle} icon={icon} tone={tone} onPress={open} />;
 }
 export function ResourceLink({ resource }: { resource: PublicResource }) {
   const [title, subtitle, icon, tone] = catalog[resource];
   return <Row title={title} subtitle={subtitle} icon={icon} tone={tone} onPress={() => router.push(publicPath(resource))} />;
 }
-export function ResourceList({ resource, embedded = false }: { resource: PublicResource; embedded?: boolean }) {
+export function ResourceList({ resource, embedded = false, pocketDay }: { resource: PublicResource; embedded?: boolean; pocketDay?: string }) {
   const { prefs } = usePrefs();
   const [selected, setSelected] = useState('Todos');
-  const filters = resource === 'oracoes' ? [...prayerCategories] : resource === 'hope-fit' ? [...fitCategories] : resource === 'eventos' || resource === 'galeria' ? [...eventCategories] : resource === 'avisos' ? ['Importantes', 'Fixados'] : resource === 'novenas' ? ['Minhas'] : resource === 'notificacoes' ? ['Não lidas'] : [];
-  const serverFilter = selected !== 'Todos' && ['oracoes', 'eventos', 'galeria'].includes(resource) ? { categoria: selected } : undefined;
+  const [search, setSearch] = useState('');
+  const [q, setQ] = useState('');
+  useEffect(() => {
+    if (resource !== 'perguntas') return;
+    const timer = setTimeout(() => setQ(search.trim()), 280);
+    return () => clearTimeout(timer);
+  }, [resource, search]);
+  const filters = resource === 'oracoes' ? [...prayerCategories] : resource === 'hope-fit' ? [...fitCategories] : resource === 'eventos' ? [...eventCategories] : resource === 'perguntas' ? [...questionCategories] : resource === 'avisos' ? ['Importantes', 'Fixados'] : resource === 'novenas' ? ['Minhas'] : resource === 'notificacoes' ? ['Não lidas'] : [];
+  const serverFilter: Record<string, string> | undefined = resource === 'pocket' && pocketDay ? { de: pocketDay, ate: pocketDay } :
+    resource === 'perguntas' ? { ...(q ? { q } : {}), ...(selected !== 'Todos' ? { categoria: selected } : {}) } :
+      selected !== 'Todos' && ['oracoes', 'eventos'].includes(resource) ? { categoria: selected } : undefined;
   const list = useList(resource, serverFilter, resource !== 'sugestoes');
-  const items = rows(list).filter((item) => {
+  const automatic = useQuery({
+    queryKey: ['public', 'novenas-automaticas'], enabled: resource === 'novenas',
+    queryFn: async ({ signal }) => asPage(await api<Page>('/novenas-automaticas', { signal })),
+  });
+  const items = [...(resource === 'novenas' ? automatic.data?.items ?? [] : []), ...rows(list)].filter((item) => {
     if (selected === 'Todos') return true;
     if (selected === 'Importantes') return ['importante', 'urgente'].includes(field(item, 'prioridade'));
     if (selected === 'Fixados') return item.fixado === true;
@@ -78,13 +96,17 @@ export function ResourceList({ resource, embedded = false }: { resource: PublicR
   const content = <>
     {resource === 'notificacoes' && <Row title="Configurar avisos por push" subtitle="Ative ou desative as notificações neste aparelho" icon="settings-outline" onPress={() => router.push('/configuracoes')} />}
     {(resource === 'perguntas' || resource === 'sugestoes') && <Submission resource={resource} />}
+    {resource === 'perguntas' && <Copy muted>Perguntas e respostas aprovadas pela equipe ficam públicas. Não é preciso entrar ou criar conta.</Copy>}
+    {resource === 'perguntas' && <Input label="Buscar perguntas" placeholder="Digite parte da pergunta" maxLength={80} value={search} onChangeText={setSearch} />}
     {resource === 'sugestoes' && <Copy muted>A equipe do Hope analisa as sugestões recebidas. Seu envio não fica visível para outros membros.</Copy>}
+    {resource === 'pocket' && pocketDay && <Row title="Ver todo o histórico do Hope Pocket" icon="time-outline" tone="#FFBC42" onPress={() => router.navigate('/pocket')} />}
     {!!filters.length && <Chips values={['Todos', ...filters]} current={selected} select={setSelected} />}
-    {resource !== 'sugestoes' && <Feedback loading={list.isPending} error={list.error} retry={() => void list.refetch()} empty={!items.length ? 'Nenhum conteúdo disponível nesta seleção.' : undefined} />}
+    {resource === 'novenas' && automatic.error && <Feedback error={automatic.error} retry={() => void automatic.refetch()} />}
+    {resource !== 'sugestoes' && <Feedback loading={list.isPending || (resource === 'novenas' && automatic.isPending)} error={list.error} retry={() => void list.refetch()} empty={!items.length ? pocketDay ? 'Nenhum resumo publicado para esta data.' : 'Nenhum conteúdo disponível nesta seleção.' : undefined} />}
     {items.map((item,index) => {
       const month=field(item,'data').slice(0,7);
       const previous=items[index-1];
-      const group=resource==='galeria'&&!!month&&(!previous||field(previous,'data').slice(0,7)!==month);
+      const group=(resource==='galeria'||resource==='pocket'&&!pocketDay)&&!!month&&(!previous||field(previous,'data').slice(0,7)!==month);
       return <View key={item.id} style={{gap:8}}>
         {group&&<Kicker>{new Date(`${month}-15T12:00:00`).toLocaleDateString('pt-BR',{month:'long',year:'numeric'})}</Kicker>}
         <ContentRow resource={resource} item={item} />
@@ -92,31 +114,33 @@ export function ResourceList({ resource, embedded = false }: { resource: PublicR
     })}
     {list.hasNextPage && <Button label="Carregar mais" variant="secondary" busy={list.isFetchingNextPage} onPress={() => void list.fetchNextPage()} />}
   </>;
-  return embedded ? content : <Screen title={title} subtitle={subtitle} back hideNotifications={resource === 'notificacoes'}>{content}</Screen>;
+  return embedded ? content : <Screen title={title} subtitle={pocketDay ? `Resumos de ${displayDate(pocketDay)}` : subtitle} back hideNotifications={resource === 'notificacoes'}>{content}</Screen>;
 }
 
-function Submission({ resource }: { resource: 'perguntas' | 'sugestoes' }) {
+function Submission(props: { resource: 'perguntas' | 'sugestoes' } | { resource: 'resposta'; questionId: string }) {
+  const { resource } = props;
   const [open, setOpen] = useState(false);
   const [body, setBody] = useState('');
   const [category, setCategory] = useState('Sem categoria');
   const queryClient = useQueryClient();
   const mutation = useMutation({
     mutationFn: () => {
-      const parsed = submission.safeParse({ texto: body, ...(category !== 'Sem categoria' ? { categoria: category } : {}) });
+      const parsed = props.resource === 'resposta' ? communityAnswer.safeParse({ texto: body }) : submission.safeParse({ texto: body, ...(category !== 'Sem categoria' ? { categoria: category } : {}) });
       if (!parsed.success) throw new Error('Escreva de 10 a 500 caracteres antes de enviar.');
-      return api(`/${resource}`, { method: 'POST', body: parsed.data });
+      const endpoint = props.resource === 'resposta' ? `/perguntas/${encodeURIComponent(props.questionId)}/respostas` : `/${resource}`;
+      return api(endpoint, { method: 'POST', body: parsed.data });
     },
     onSuccess: () => { setBody(''); setCategory('Sem categoria'); setOpen(false); void queryClient.invalidateQueries({ queryKey: ['public', resource] }); },
   });
   const categoryValues = resource === 'perguntas' ? questionCategories : suggestionCategories;
   return <Card>
     <Kicker>CANAL ANÔNIMO</Kicker>
-    {mutation.isSuccess && <Copy bold>Recebemos sua contribuição. Obrigado!</Copy>}
-    {!open ? <Button label={resource === 'perguntas' ? 'Fazer uma pergunta' : 'Enviar uma sugestão'} onPress={() => { mutation.reset(); setOpen(true); }} /> : <>
+    {mutation.isSuccess && <Copy bold>{resource === 'sugestoes' ? 'Sua sugestão foi enviada somente à equipe.' : 'Envio recebido. Ele só ficará público depois da aprovação da equipe.'}</Copy>}
+    {!open ? <Button label={resource === 'perguntas' ? 'Fazer uma pergunta' : resource === 'resposta' ? 'Responder anonimamente' : 'Enviar uma sugestão'} onPress={() => { mutation.reset(); setOpen(true); }} /> : <>
       <Copy muted>Não inclua informações que possam identificar você ou outra pessoa.</Copy>
-      <Input label={resource === 'perguntas' ? 'Sua pergunta' : 'Sua sugestão'} multiline maxLength={500} value={body} onChangeText={setBody} placeholder="Escreva aqui…" />
+      <Input label={resource === 'perguntas' ? 'Sua pergunta' : resource === 'resposta' ? 'Sua resposta' : 'Sua sugestão'} multiline maxLength={500} value={body} onChangeText={setBody} placeholder="Escreva aqui…" />
       <Copy muted size={12}>{body.length}/500</Copy>
-      <Chips values={['Sem categoria', ...categoryValues]} current={category} select={setCategory} />
+      {resource !== 'resposta' && <Chips values={['Sem categoria', ...categoryValues]} current={category} select={setCategory} />}
       {mutation.error && <Copy>{mutation.error.message}</Copy>}
       <Button label="Enviar anonimamente" busy={mutation.isPending} onPress={() => mutation.mutate()} />
       <Button label="Cancelar" variant="secondary" onPress={() => setOpen(false)} />
@@ -129,12 +153,12 @@ export function ResourceDetail({ resource, id }: { resource: PublicResource; id:
   const found = client.getQueriesData<{ pages: Page[] }>({ queryKey: ['public', resource] }).flatMap(([, data]) => data?.pages.flatMap((p) => p.items) ?? []).find((i) => itemId(resource, i) === id);
   const query = useQuery({
     queryKey: ['public-detail', resource, id],
-    initialData: found,
+    initialData: resource === 'perguntas' ? undefined : found,
     queryFn: ({ signal }) => api<Item>(`/${resource === 'hope-fit' ? 'eventos' : resource}/${encodeURIComponent(id)}`, { signal }),
   });
   const [linkError, setLinkError] = useState('');
   const item = query.data && isCurrent(query.data) && (!(query.error instanceof ApiError) || ![403,404].includes(query.error.status)) ? query.data : undefined;
-  const image = item && field(item, 'imagem', 'imagemUrl');
+  const image = item && resource !== 'avisos' && resource !== 'galeria' && field(item, 'imagem', 'imagemUrl');
   const event = resource === 'eventos' || resource === 'hope-fit';
   function open(url: string) {
     if (!/^https:\/\//i.test(url)) return;
@@ -144,27 +168,33 @@ export function ResourceDetail({ resource, id }: { resource: PublicResource; id:
     <Feedback loading={query.isPending} error={query.error} retry={() => void query.refetch()} />
     {item && <>
       {!event && !!image && <Image source={{ uri: image }} style={{ height: 220, borderRadius: 18 }} resizeMode="cover" />}
-      <Card>
+      {resource !== 'galeria' && <Card>
         <Kicker>{field(item, 'categoria') || catalog[resource][0]}</Kicker>
         {!!dateOf(item) && <Copy bold>{[displayDate(field(item, 'data') || dateOf(item)), field(item, 'horario'), field(item, 'local')].filter(Boolean).join(' · ')}</Copy>}
         {!event && !!descriptionOf(item) && <Copy>{descriptionOf(item)}</Copy>}
-        {!!field(item, 'resposta') && <><Kicker>RESPOSTA</Kicker><Copy>{field(item, 'resposta')}</Copy></>}
+        {!!field(item, 'resposta') && <><Kicker>RESPOSTA DA EQUIPE</Kicker><Copy>{field(item, 'resposta')}</Copy></>}
         {resource === 'oracoes' && field(item, 'texto') !== descriptionOf(item) && <Copy>{field(item, 'texto')}</Copy>}
-      </Card>
+      </Card>}
+      {resource === 'perguntas' && <>
+        <Copy size={19} bold>Respostas da comunidade</Copy>
+        {(Array.isArray(item.respostasComunidade) ? item.respostasComunidade as Item[] : []).map(answer => <Card key={answer.id}>
+          <Kicker>RESPOSTA ANÔNIMA</Kicker><Copy>{field(answer, 'texto')}</Copy>
+        </Card>)}
+        <Submission resource="resposta" questionId={id} />
+      </>}
       {event && item.status === 'publicado' && <EventReminder item={item} />}
       {event && !!image && <Image source={{ uri: image }} style={{ height: 220, borderRadius: 18 }} resizeMode="cover" />}
       {event && !!descriptionOf(item) && <Card><Copy>{descriptionOf(item)}</Copy></Card>}
       {resource === 'pocket' && <PocketDetails item={item} />}
       {resource === 'novenas' && <Novena item={item} />}
       {event && <Presence item={item} />}
-      {resource === 'avisos' && item.confirmacaoHabilitada === true && !!field(item, 'eventoCodigo') && <Button label="Ver evento e confirmar presença" icon="calendar-outline" onPress={() => router.push(publicPath('eventos', field(item, 'eventoCodigo')))} />}
+      {resource === 'avisos' && !!field(item, 'eventoCodigo') && <Button label={item.confirmacaoHabilitada === true ? 'Ver evento e confirmar presença' : 'Ver evento vinculado'} icon="calendar-outline" onPress={() => router.push(publicPath('eventos', field(item, 'eventoCodigo')))} />}
       {resource === 'notificacoes' && <Button label="Abrir área indicada" variant="secondary" onPress={() => {
         const target = field(item, 'destino');
         if (target === 'oracao' || target === 'agenda' || target === 'pocket' || target === 'mais') router.navigate(`/${target}`);
         else router.navigate('/');
       }} />}
       {!!field(item, 'url', 'galeriaUrl') && <Button label="Abrir galeria" icon="open-outline" onPress={() => open(field(item, 'url', 'galeriaUrl'))} />}
-      {resource === 'galeria' && !!field(item, 'eventoCodigo') && <Button label="Ver evento relacionado" variant="secondary" onPress={() => router.push(publicPath('eventos', field(item, 'eventoCodigo')))} />}
       {!!linkError && <Copy>{linkError}</Copy>}
     </>}
   </Screen>;

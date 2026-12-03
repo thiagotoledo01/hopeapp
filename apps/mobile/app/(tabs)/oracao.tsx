@@ -4,7 +4,7 @@ import { Copy, Row, Screen } from '../../src/ui';
 import { WordCard } from '../../src/word-card';
 
 export default function Prayer() {
-  return <Screen title="Oração" subtitle="Reserve um momento para Deus.">
+  return <Screen title="Oração" subtitle="Reserve um momento para Deus." tone="purple">
     <WordCard />
     <Row title="Indulgências" subtitle="Datas, orientações e lembretes" icon="sparkles-outline" onPress={() => router.push('/indulgencias')} />
     <Copy size={20} bold>Vida de oração</Copy>

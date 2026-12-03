@@ -65,6 +65,7 @@ class Doc {
 const sqlFields:Record<string,string> = {
   data:"(body ->> 'data') collate \"C\"",
   publicadoEm:"(body ->> 'publicadoEm') collate \"C\"",
+  criadoEm:"(body ->> 'criadoEm') collate \"C\"",
   administradorId:"(body ->> 'administradorId') collate \"C\"",
   inscricaoId:"(body ->> 'inscricaoId') collate \"C\"",
 };

@@ -3,13 +3,16 @@ import { ArrowLeft, ChevronLeft, ChevronRight, ClipboardList, Copy, Eye, Filter,
 import { useSearchParams } from 'react-router-dom';
 import { api, errorMessage, list, supabaseMode, type Page, type RecordItem } from './api';
 import { attendance, canAccess, config, dateLabel, idOf, nice, rowTitle, schemaFor, statuses, text, type Field, type ResourceKey } from './resources';
+import { noticeExpiryDay } from '../../../packages/shared/src/index';
 
-const labels: Record<string, string> = { categoria: 'Categoria', data: 'Data', local: 'Local', status: 'Status', atividade: 'Atividade', criadoEm: 'Registrado em', tema: 'Tema', tempo: 'Tempo litúrgico', destino: 'Destino', email: 'E-mail', role: 'Papel', ativo: 'Acesso', acao: 'Ação', recurso: 'Recurso', nivel: 'Nível', codigo: 'Código', quantidadeConfirmados: 'Confirmados', limiteParticipantes: 'Limite' };
+const labels: Record<string, string> = { categoria: 'Categoria', data: 'Data', local: 'Local', status: 'Status', atividade: 'Atividade', criadoEm: 'Registrado em', tema: 'Tema', destino: 'Destino', email: 'E-mail', role: 'Papel', ativo: 'Acesso', acao: 'Ação', recurso: 'Recurso', nivel: 'Nível', codigo: 'Código', quantidadeConfirmados: 'Confirmados', limiteParticipantes: 'Limite', url: 'Link', respostasComunidade: 'Respostas pendentes' };
 const displayNames: Record<string, string> = { nao_lida: 'Não lida', em_analise: 'Em análise', oracao: 'Oração', superadministrador: 'Superadministrador', administrador: 'Administrador', rejeitado: 'Rejeitado', POST: 'Criação', PUT: 'Edição', DELETE: 'Exclusão' };
 const valueName = (value: unknown) => displayNames[String(value)] ?? nice(value);
 const dateKeys = ['data', 'criadoEm', 'atualizadoEm', 'publicadoEm', 'expiraEm'];
 const noStatus = ['administradores', 'auditoria', 'termos', 'notificacoes'];
 const createLabels: Partial<Record<ResourceKey, string>> = { notificacoes: 'Enviar notificação', administradores: 'Novo administrador', avisos: 'Novo aviso', eventos: 'Novo evento' };
+const normalize = (value: string) => value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
+const communityAnswers = (value: unknown): RecordItem[] => Array.isArray(value) ? value : [];
 
 export function Heading({ title, description, actions, headingRef }: { title: string; description: string; actions?: ReactNode; headingRef?: Ref<HTMLHeadingElement> }) {
   return <div className="page-heading"><div><h1 ref={headingRef} tabIndex={headingRef ? -1 : undefined}>{title}</h1><p>{description}</p></div>{actions}</div>;
@@ -32,6 +35,7 @@ function Code({ code }: { code: string }) {
 }
 
 function cell(row: RecordItem, key: string) {
+  if (key === 'respostasComunidade') return communityAnswers(row[key]).filter(answer => answer.status === 'pendente').length;
   if (key === 'ativo') return <Badge value={row.ativo === false ? 'inativo' : row.ativo === true ? 'ativo' : undefined} />;
   if (['status', 'nivel'].includes(key)) return <Badge value={row[key]} />;
   if (dateKeys.includes(key)) return dateLabel(row[key], String(row[key] ?? '').includes('T'));
@@ -56,11 +60,10 @@ function Summary({ row, omit = [] }: { row: RecordItem; omit?: string[] }) {
   </dl>;
 }
 
-function initialValues(resource: ResourceKey, row: RecordItem | undefined, profile: RecordItem) {
-  if (row) return Object.fromEntries(config(resource).fields.map((field) => [field.key, row[field.key]]));
+function initialValues(resource: ResourceKey, row: RecordItem | undefined) {
+  if (row) return Object.fromEntries(config(resource).fields.map((field) => [field.key, resource === 'avisos' && field.key === 'expiraEm' ? noticeExpiryDay(row[field.key]) : row[field.key]]));
   return {
-    status: 'rascunho', prioridade: 'normal', destino: 'inicio', nivel: 'suspeito',
-    ...(resource === 'avisos' && { autor: profile.nome }),
+    status: resource === 'avisos' ? 'publicado' : 'rascunho', prioridade: 'normal', destino: 'inicio', nivel: 'suspeito',
     ...(resource === 'novenas' && { dias: [{ oracao: '', reflexao: '' }] }),
     ...(resource === 'administradores' && { role:'administrador',ativo:true,permissoes:[] }),
   };
@@ -90,10 +93,75 @@ function serialize(fields: Field[], values: RecordItem): RecordItem {
   return data;
 }
 
-function FieldInput({ field, value, onChange, responsibles, error, locked = false }: { field: Field; value: unknown; onChange: (value: unknown) => void; responsibles: RecordItem[]; error?: string; locked?: boolean }) {
+function EventPicker({ value, pick, required, error }: { value: string; pick: (code: string) => void; required?: boolean; error?: string }) {
+  const [query, setQuery] = useState('');
+  const [options, setOptions] = useState<RecordItem[]>();
+  const [loadError, setLoadError] = useState('');
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    const controller = new AbortController();
+    void api<Page>('/admin/eventos-vinculaveis', { signal: controller.signal }).then(page => {
+      if (!controller.signal.aborted) setOptions(page.items);
+    }).catch(reason => { if (!controller.signal.aborted) setLoadError(errorMessage(reason)); });
+    return () => controller.abort();
+  }, [attempt]);
+  const trimmed = normalize(query.trim());
+  const matches = (options ?? []).filter(item => {
+    const code = normalize(String(item.codigo ?? ''));
+    return !trimmed || trimmed.split(/\s+/).every(word => normalize(`${rowTitle(item)} ${code}`).includes(word) || code.replace(/-/g, '').includes(word));
+  });
+  const label = (item: RecordItem) => `${rowTitle(item)} · ${dateLabel(item.data)} · ${String(item.codigo)}`;
+  const picked = options?.find(item => item.codigo === value);
+  return <fieldset className="field-group event-picker span-all">
+    <legend>Vincular evento{required ? ' *' : ''}</legend>
+    <label>Buscar por nome ou código<input type="search" value={query} onChange={event => setQuery(event.target.value)} autoComplete="off" placeholder="Ex.: Encontro ou HOPE-2026" /></label>
+    <label>Evento<select value={value} required={required} aria-invalid={!!error} onChange={event => pick(event.target.value)}>
+      <option value="">{required ? 'Selecione um evento' : 'Não vincular evento'}</option>
+      {value && !matches.some(item => item.codigo === value) && <option value={value}>{picked ? label(picked) : `Evento vinculado · ${value}`}</option>}
+      {matches.map(item => <option key={String(item.codigo)} value={String(item.codigo)}>{label(item)}</option>)}
+    </select></label>
+    {loadError ? <div className="button-row"><small role="alert">{loadError}</small><button type="button" className="button" onClick={() => { setLoadError(''); setAttempt(n => n + 1); }}>Tentar novamente</button></div> :
+      !options ? <small role="status">Buscando eventos…</small> :
+        <small>{matches.length ? `${matches.length} ${matches.length===1?'evento encontrado':'eventos encontrados'}. Os próximos aparecem antes dos recentes.` : 'Nenhum evento publicado encontrado.'}</small>}
+    {!!error && <small className="field-error">{error}</small>}
+  </fieldset>;
+}
+
+function QuestionAnswers({ row }: { row: RecordItem }) {
+  const [answers, setAnswers] = useState(() => communityAnswers(row.respostasComunidade));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [message, setMessage] = useState('');
+  if (row.status !== 'publicado') return null;
+  async function moderateAnswer(answer: RecordItem, status: 'publicado' | 'rejeitado') {
+    setBusy(true); setError(''); setMessage('');
+    try {
+      const page = await api<Page>(`/admin/perguntas/${encodeURIComponent(idOf(row))}/respostas/${encodeURIComponent(idOf(answer))}`, { method: 'PUT', body: { status } });
+      setAnswers(page.items);
+      setMessage(status === 'publicado' ? 'Resposta publicada.' : 'Resposta removida.');
+    } catch (reason) { setError(errorMessage(reason)); }
+    finally { setBusy(false); }
+  }
+  return <section className="panel editor answer-moderation">
+    <h2>Respostas da comunidade</h2>
+    {!!error && <p className="notice danger" role="alert">{error}</p>}
+    {!!message && <p className="notice success" role="status">{message}</p>}
+    {!answers.length && <p>Nenhuma resposta recebida nesta pergunta.</p>}
+    {answers.map(answer => <div key={idOf(answer)} className="inbox-message">
+      <Badge value={answer.status} /><p>{String(answer.texto ?? '')}</p>
+      <div className="button-row">
+        {answer.status === 'pendente' && <button type="button" className="button primary" disabled={busy} onClick={() => void moderateAnswer(answer, 'publicado')}>Publicar resposta</button>}
+        <button type="button" className="button" disabled={busy} onClick={() => void moderateAnswer(answer, 'rejeitado')}>{answer.status === 'publicado' ? 'Remover resposta' : 'Rejeitar resposta'}</button>
+      </div>
+    </div>)}
+  </section>;
+}
+
+function FieldInput({ field, value, onChange, responsibles, error }: { field: Field; value: unknown; onChange: (value: unknown) => void; responsibles: RecordItem[]; error?: string }) {
   const { type, label, required, options } = field;
   const title = <span>{label}{required && <span className="required" aria-hidden="true"> *</span>}</span>;
   const feedback = error && <small className="field-error">{error}</small>;
+  if (type === 'event-picker') return <EventPicker value={String(value ?? '')} pick={onChange} required={required} error={error} />;
   if (type === 'days') {
     const days = Array.isArray(value) ? value as RecordItem[] : [];
     const set = (index: number, key: string, content: string) => onChange(days.map((day, i) => i === index ? { ...day, [key]: content } : day));
@@ -130,14 +198,14 @@ function FieldInput({ field, value, onChange, responsibles, error, locked = fals
         </>}</select>
       : type === 'textarea' || type === 'lines'
         ? <textarea required={required} aria-invalid={!!error} value={val} onChange={(event) => onChange(event.target.value)} />
-        : <input type={type ?? 'text'} required={required} readOnly={locked} aria-invalid={!!error} value={val} onChange={(event) => onChange(event.target.value)} min={type === 'number' ? 1 : undefined} />}
+        : <input type={type ?? 'text'} required={required} aria-invalid={!!error} value={val} onChange={(event) => onChange(event.target.value)} min={type === 'number' ? 1 : undefined} />}
     {feedback}
   </label>;
 }
 
 function Editor({ resource, row, profile, onBack, onSaved }: { resource: ResourceKey; row?: RecordItem; profile: RecordItem; onBack: () => void; onSaved: (message: string) => void }) {
   const setup = config(resource);
-  const [values, setValues] = useState<RecordItem>(() => initialValues(resource, row, profile));
+  const [values, setValues] = useState<RecordItem>(() => initialValues(resource, row));
   const [responsibles, setResponsibles] = useState<RecordItem[]>([]);
   const [loadError, setLoadError] = useState('');
   const [issues, setIssues] = useState<Record<string, string>>({});
@@ -214,14 +282,15 @@ function Editor({ resource, row, profile, onBack, onSaved }: { resource: Resourc
     <section className="panel editor">
       {viewOnly ? <>{protectedAdmin && <p className="notice">{row?.inicial ? 'A conta inicial é protegida e não pode ser alterada pelo painel.' : 'Você não pode alterar as permissões da sua própria conta.'}</p>}<Summary row={row ?? {}} /></> : <form onSubmit={submit}>
         {setup.inbox && row && <div className="inbox-message"><strong>Mensagem recebida</strong><p>{text(row.texto ?? row.descricao ?? row.pergunta)}</p>{row.categoria != null && <Badge value={row.categoria} />}</div>}
-        {resource === 'avisos' && supabaseMode && <p className="notice">Com Web Push ativo, um novo aviso em <strong>Publicado</strong> notifica quem ativou os avisos no app, na data de publicação. Rascunhos e correções de avisos que já foram ao ar não disparam notificações.</p>}
+        {resource === 'avisos' && <p className="notice"><strong>Publicado</strong> envia o aviso agora. Para guardar sem enviar, selecione <strong>Rascunho</strong>. Quando informada, a data de expiração é o último dia em que o aviso fica visível.</p>}
+        {resource === 'perguntas' && <p className="notice">Após publicar a pergunta, ela poderá receber respostas anônimas. Só aparecem no app as respostas aprovadas pela equipe.</p>}
         {resource === 'notificacoes' && <p className="notice">Ao enviar, a notificação será encaminhada agora. Revise o conteúdo antes de confirmar.</p>}
         {resource === 'administradores' && supabaseMode && <p className="notice">{row?.exclusaoPendente ? 'A conta está inativa. Use Excluir para tentar finalizar a exclusão.' : row ? 'Alterar o e-mail invalida o acesso anterior. A pessoa deve redefinir a senha pelo novo endereço.' : 'Nenhum e-mail é enviado automaticamente. Oriente a pessoa a usar “Esqueci minha senha”.'}</p>}
         {isEvent && row && <div className="inbox-message"><strong>Código do evento</strong><Code code={String(row.codigo ?? idOf(row))} /><p>{text(row.quantidadeConfirmados)} confirmações · Para retirar um evento da agenda, altere o status para arquivado ou cancelado.</p></div>}
         {isEvent && !row && <p className="notice">O código do evento será gerado automaticamente ao salvar.</p>}
         {loadError && <p className="notice danger" role="alert">{loadError}</p>}
         <fieldset disabled={busy} className="form-grid editor-fields">
-          {fields.map((field) => <FieldInput key={field.key} field={resource === 'eventos' && field.key === 'categoria' && !canAccess(profile, 'hope-fit') ? { ...field, options: field.options?.filter((value) => value !== 'Hope Fit') } : field} value={values[field.key]} onChange={(value) => setValues((current) => ({ ...current, [field.key]: value }))} responsibles={responsibles} error={issues[field.key]} locked={!!row && ((resource === 'liturgia' && field.key === 'data') || (resource === 'avisos' && field.key === 'autor'))} />)}
+          {fields.map((field) => <FieldInput key={field.key} field={resource === 'eventos' && field.key === 'categoria' && !canAccess(profile, 'hope-fit') ? { ...field, options: field.options?.filter((value) => value !== 'Hope Fit') } : field} value={values[field.key]} onChange={(value) => setValues((current) => ({ ...current, [field.key]: value }))} responsibles={responsibles} error={issues[field.key]} />)}
         </fieldset>
         {error && <p className="notice danger" role="alert">{error} {issues['']}</p>}
         {confirmDelete && <div className="notice danger"><p>{resource==='administradores'?'Excluir esta conta e retirar o acesso ao painel? O histórico dos eventos será preservado.':'Excluir este registro permanentemente?'}</p><div className="button-row"><button type="button" className="button" disabled={busy} onClick={() => setConfirmDelete(false)}>Cancelar exclusão</button><button type="button" className="button destructive" onClick={() => void remove()} disabled={busy}>Confirmar exclusão</button></div></div>}
@@ -230,6 +299,7 @@ function Editor({ resource, row, profile, onBack, onSaved }: { resource: Resourc
         </div>
       </form>}
     </section>
+    {resource === 'perguntas' && row && <QuestionAnswers row={row} />}
   </>;
 }
 
@@ -294,7 +364,6 @@ export function ResourcePage({ resource, profile }: { resource: ResourceKey; pro
   const categoryOptions = setup.categoryOptions ?? setup.fields.find(({ key }) => key === 'categoria')?.options;
   const statusOptions = setup.statusOptions ?? (noStatus.includes(resource) ? [] : statuses);
   const columns = setup.columns ?? (categoryOptions ? ['categoria', 'status', 'criadoEm'] : ['status', 'criadoEm']);
-  const normalize = (value: string) => value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
   const rows = (state.page?.items ?? []).filter((row) => !clientSearch || !q || normalize(`${rowTitle(row)} ${row.email ?? ''} ${row.acao ?? ''} ${valueName(row.acao)} ${row.recurso ?? ''} ${row.nivel ?? ''}`).includes(normalize(q)));
   const readOnly = (row: RecordItem) => setup.readOnly || resource === 'notificacoes' || (resource === 'administradores' && (row.inicial === true || idOf(row) === profile.uid)) || (resource === 'eventos' && row.categoria === 'Hope Fit' && !canAccess(profile, 'hope-fit'));
   const action = (row: RecordItem, mobile = false) => {

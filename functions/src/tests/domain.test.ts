@@ -19,10 +19,9 @@ test('filtro rejeita telefone, CPF, e-mail e indícios explícitos de identifica
   assert.throws(()=>moderate('Exemplo: p.@.l.@.vvv.r.@.',[{termo:'palavra',nivel:'bloqueado'}]),ApiError);
 });
 test('galeria recusa esquemas inseguros e URLs com credenciais',()=>{
-  const row={titulo:'Galeria local',data:'2026-12-14',categoria:'Encontros Hope'};
-  assert.equal(schemas.galeria.safeParse({...row,url:'http://example.invalid/'}).success,false);
-  assert.equal(schemas.galeria.safeParse({...row,url:'https://user:pass@example.invalid/'}).success,false);
-  assert.equal(schemas.galeria.safeParse({...row,url:'https://example.invalid/'}).success,true);
+  assert.equal(schemas.galeria.safeParse({url:'http://example.invalid/'}).success,false);
+  assert.equal(schemas.galeria.safeParse({url:'https://user:pass@example.invalid/'}).success,false);
+  assert.equal(schemas.galeria.safeParse({url:'https://example.invalid/'}).success,true);
 });
 test('OpenAPI documenta autenticação, App Check e assinatura independente',()=>{
   assert.equal(openapi.openapi,'3.1.0');

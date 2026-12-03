@@ -5,6 +5,7 @@ import { ActivityIndicator, Image, Platform, Pressable, ScrollView, StyleSheet, 
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { usePrefs } from './state';
 import { router } from './navigation';
+import { memberTones, type MemberTone } from './member-tones';
 
 export type IconName = ComponentProps<typeof Ionicons>['name'];
 export const logo = require('../assets/logo hope.png');
@@ -22,7 +23,7 @@ export function Kicker({ children, color }: { children: ReactNode; color?: strin
   const { theme } = usePrefs();
   return <Text style={{ color: color ?? theme.accent, fontWeight: '800', fontSize: 11, letterSpacing: 2 }}>{children}</Text>;
 }
-export function Screen({ title, subtitle, children, back = false, admin = false, settings = false, hideNotifications = false }: { title?: string; subtitle?: string; children: ReactNode; back?: boolean; admin?: boolean; settings?: boolean; hideNotifications?: boolean }) {
+export function Screen({ title, subtitle, children, back = false, admin = false, settings = false, hideNotifications = false, tone }: { title?: string; subtitle?: string; children: ReactNode; back?: boolean; admin?: boolean; settings?: boolean; hideNotifications?: boolean; tone?: MemberTone }) {
   const { theme, prefsReady, update } = usePrefs();
   const pageHeading = useRef<ComponentRef<typeof Text>>(null);
   const webHeading = Platform.OS === 'web' ? { tabIndex: -1 as const } : {};
@@ -43,7 +44,10 @@ export function Screen({ title, subtitle, children, back = false, admin = false,
       {settings && <Action quiet icon="settings-outline" label="Configurações" onPress={() => router.push('/configuracoes')} />}
     </View></View>
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
-      {title && <View style={{ gap: 2 }}><Text ref={pageHeading} {...webHeading} accessibilityRole="header" style={{ color: theme.text, fontSize: 28, lineHeight: 35, fontWeight: '800' }}>{title}</Text>{subtitle && <Copy size={14} muted>{subtitle}</Copy>}</View>}
+      {title && <View style={{ gap: 2 }}>
+        {tone && <View aria-hidden style={{ width: 30, height: 4, borderRadius: 2, marginBottom: 3, backgroundColor: memberTones[tone].bright }} />}
+        <Text ref={pageHeading} {...webHeading} accessibilityRole="header" style={{ color: theme.text, fontSize: 28, lineHeight: 35, fontWeight: '800' }}>{title}</Text>{subtitle && <Copy size={14} muted>{subtitle}</Copy>}
+      </View>}
       {children}
     </ScrollView>
   </SafeAreaView>;
@@ -56,17 +60,17 @@ export function Action({ icon, label, onPress, disabled = false, quiet = false }
   const { theme } = usePrefs();
   return <Pressable style={({ pressed }) => [styles.action, { backgroundColor: pressed ? theme.line : quiet ? 'transparent' : theme.soft, opacity: disabled ? 0.5 : 1 }]} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled }} disabled={disabled} onPress={onPress}><Icon name={icon} size={20} color={quiet ? theme.text : theme.accent} /></Pressable>;
 }
-export function Button({ label, onPress, icon, variant = 'primary', busy, disabled }: { label: string; onPress: () => void; icon?: IconName; variant?: 'primary' | 'secondary' | 'green' | 'danger'; busy?: boolean; disabled?: boolean }) {
+export function Button({ label, onPress, icon, variant = 'primary', busy, disabled, tone }: { label: string; onPress: () => void; icon?: IconName; variant?: 'primary' | 'secondary' | 'green' | 'danger'; busy?: boolean; disabled?: boolean; tone?: MemberTone }) {
   const { theme } = usePrefs();
-  const bg = variant === 'green' ? theme.green : variant === 'secondary' ? theme.soft : variant === 'danger' ? theme.red : theme.accent;
-  const fg = variant === 'secondary' ? theme.accent : theme.onAccent;
+  const bg = tone ? memberTones[tone].bright : variant === 'green' ? theme.green : variant === 'secondary' ? theme.soft : variant === 'danger' ? theme.red : theme.accent;
+  const fg = tone ? '#1F1631' : variant === 'secondary' ? theme.accent : theme.onAccent;
   return <Pressable accessibilityRole="button" accessibilityState={{ disabled: !!(busy || disabled), busy }} disabled={busy || disabled} onPress={onPress} style={({ pressed }) => [styles.button, { backgroundColor: bg, opacity: pressed || busy || disabled ? 0.62 : 1 }]}>
     {busy ? <ActivityIndicator color={fg} /> : icon && <Icon name={icon} color={fg} size={18} />}<Copy bold color={fg}>{label}</Copy>
   </Pressable>;
 }
 export function Row({ title, subtitle, meta, icon, tone, onPress, trailing }: { title: string; subtitle?: string; meta?: string; icon?: IconName; tone?: string; onPress?: () => void; trailing?: ReactNode }) {
   const { theme } = usePrefs();
-  const inner = <>{icon && <View style={[styles.badge, { backgroundColor: tone ? `${tone}33` : theme.soft }]}><Icon name={icon} color={tone ? (theme.dark ? '#FFF' : '#302147') : theme.accent} size={19} /></View>}<View style={{ flex: 1, gap: 2 }}><Copy bold>{title}</Copy>{!!subtitle && <Copy muted size={13} lines={meta ? 2 : undefined}>{subtitle}</Copy>}{!!meta && <Copy muted size={12}>{meta}</Copy>}</View>{trailing ?? (onPress && <Icon name="chevron-forward" size={15} />)}</>;
+  const inner = <>{icon && <View style={[styles.badge, { backgroundColor: tone ? `${tone}${theme.dark ? '34' : '49'}` : theme.soft, borderWidth: tone ? 1 : 0, borderColor: tone ? `${tone}88` : 'transparent' }]}><Icon name={icon} color={tone ? (theme.dark ? '#FFF' : '#302147') : theme.accent} size={19} /></View>}<View style={{ flex: 1, gap: 2 }}><Copy bold>{title}</Copy>{!!subtitle && <Copy muted size={13} lines={meta ? 2 : undefined}>{subtitle}</Copy>}{!!meta && <Copy muted size={12}>{meta}</Copy>}</View>{trailing ?? (onPress && <Icon name="chevron-forward" size={15} />)}</>;
   const style = [styles.row, { backgroundColor: theme.surface, borderColor: theme.line }];
   return onPress ? <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [...style, { opacity: pressed ? 0.72 : 1 }]}>{inner}</Pressable> : <View style={style}>{inner}</View>;
 }

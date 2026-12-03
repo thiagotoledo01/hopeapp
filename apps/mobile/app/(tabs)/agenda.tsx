@@ -26,6 +26,7 @@ export default function Agenda() {
   const period = { de: `${monthKey}-01`, ate: `${monthKey}-${days}`, limit: '50' };
   const events = useList('eventos', period);
   const notices = useList('avisos', period);
+  const pocket = useList('pocket', { de: day, ate: day, limit: '1' });
   useCalendarPages(events);
   useCalendarPages(notices);
   const items = rows(events);
@@ -46,7 +47,7 @@ export default function Agenda() {
     const next = new Date(month.getFullYear(), month.getMonth() + amount, 1);
     setMonth(next); setDay(todayKey(next));
   }
-  return <Screen title="Agenda" subtitle="Toque em um dia para ver os avisos e eventos.">
+  return <Screen title="Agenda" subtitle="Toque em um dia para ver o que aconteceu ou está marcado." tone="lime">
     <Card style={{ padding: 12 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}><Action icon="chevron-back" label="Mês anterior" onPress={() => move(-1)} /><Copy bold>{month.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })}</Copy><Action icon="chevron-forward" label="Próximo mês" onPress={() => move(1)} /></View>
       <View style={{ flexDirection: 'row' }}>{['D', 'S', 'T', 'Q', 'Q', 'S', 'S'].map((d, i) => <View key={i} style={{ flex: 1, alignItems: 'center' }}><Copy muted size={12}>{d}</Copy></View>)}</View>
@@ -73,6 +74,7 @@ export default function Agenda() {
         </View>)}
       </View>
     </Card>
+    {!!rows(pocket).length && <Button label="Hope Pocket deste dia" icon="layers-outline" tone="amber" onPress={() => router.push({ pathname: '/conteudo/[resource]', params: { resource: 'pocket', data: day } })} />}
     <Copy bold size={19}>Eventos do dia</Copy><Copy muted>{displayDate(day)}</Copy>
     <Feedback loading={events.isPending || events.isFetchingNextPage} error={events.error} retry={() => void (events.isFetchNextPageError ? events.fetchNextPage() : events.refetch())} empty={!onDay.length ? 'Nenhum evento disponível para este dia.' : undefined} />
     {onDay.map((item) => <ContentRow key={item.id} item={item} resource="eventos" />)}

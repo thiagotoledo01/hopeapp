@@ -1,5 +1,5 @@
 import { permissions } from '@hope/shared';
-import { useInfiniteQuery, useMutation, useQueries, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Redirect } from 'expo-router';
 import { router } from './navigation';
 import { useState } from 'react';
@@ -16,7 +16,7 @@ export const adminResources: Record<AdminResource, [string, IconName, string]> =
   sugestoes: ['Sugestões', 'bulb-outline', 'sugestoes'], pocket: ['Hope Pocket', 'layers-outline', 'pocket'],
   oracoes: ['Roteiros de Oração', 'heart-outline', 'oracoes'], intencoes: ['Intenções de Oração', 'hand-left-outline', 'oracoes'],
   novenas: ['Novenas', 'flame-outline', 'novenas'], galeria: ['Galeria', 'images-outline', 'galeria'],
-  'hope-fit': ['Hope Fit', 'fitness-outline', 'hope-fit'], liturgia: ['Liturgia e Evangelho', 'book-outline', 'liturgia'],
+  'hope-fit': ['Hope Fit', 'fitness-outline', 'hope-fit'],
   notificacoes: ['Notificações', 'notifications-outline', 'notificacoes'], termos: ['Moderação', 'shield-outline', 'moderacao'],
   auditoria: ['Auditoria', 'list-outline', 'auditoria'], administradores: ['Administradores', 'person-circle-outline', 'superadministrador'],
 };
@@ -166,7 +166,7 @@ function Editor({ resource, item, dismiss, done }: { resource: Editable; item?: 
   const change = (key: string, value: unknown) => setDraft((d) => ({ ...d, [key]: value }));
   const request = useMutation({
     mutationFn: async (method: 'POST' | 'PUT' | 'DELETE') => api(`/admin/${resource}${item ? `/${encodeURIComponent(item.id)}` : ''}`, {
-      method, token: await token(), body: method === 'DELETE' ? undefined : payload(resource, draft, admin?.nome ?? ''),
+      method, token: await token(), body: method === 'DELETE' ? undefined : payload(resource, draft),
     }),
     onSuccess: (_, method) => done(method === 'DELETE' ? 'Conteúdo excluído.' : resource === 'notificacoes' ? 'Notificação enviada.' : 'Alterações salvas.'),
   });
@@ -177,6 +177,7 @@ function Editor({ resource, item, dismiss, done }: { resource: Editable; item?: 
         const value = draft[field.id];
         if (field.id === 'atividade' && resource === 'eventos' && draft.categoria !== 'Hope Fit') return null;
         if (field.kind === 'responsible') return <Responsible key={field.id} selected={text(value)} select={(id) => change(field.id, id)} />;
+        if (field.kind === 'event-picker') return <EventPicker key={field.id} selected={text(value)} select={(id) => change(field.id, id)} />;
         if (field.kind === 'choices') {
           const options = [...(field.options ?? [])].filter((v) => resource !== 'eventos' || field.id !== 'categoria' || canChooseFit || v !== 'Hope Fit');
           return <View key={field.id} style={{ gap: 5 }}><Copy bold size={13}>{field.label}</Copy><Chips current={text(value)} values={options} select={(v) => change(field.id, v)} /></View>;
@@ -197,8 +198,7 @@ function Editor({ resource, item, dismiss, done }: { resource: Editable; item?: 
             {days.length < 31 && <Button label="Adicionar dia" variant="secondary" onPress={() => change(field.id, [...days, { oracao: '', reflexao: '' }])} />}
           </View>;
         }
-        const immutable = resource === 'liturgia' && field.id === 'data' && !!item;
-        return <Input key={field.id} label={`${field.label}${field.required ? ' *' : ''}`} editable={!immutable} value={text(value)} onChangeText={(v) => change(field.id, v)} placeholder={field.placeholder} keyboardType={field.kind === 'number' ? 'number-pad' : 'default'} multiline={field.kind === 'long' || field.kind === 'lines'} />;
+        return <Input key={field.id} label={`${field.label}${field.required ? ' *' : ''}`} value={text(value)} onChangeText={(v) => change(field.id, v)} placeholder={field.placeholder} keyboardType={field.kind === 'number' ? 'number-pad' : 'default'} multiline={field.kind === 'long' || field.kind === 'lines'} />;
       })}
     </Card>
     {request.error && <Card><Copy>{request.error.message}</Copy></Card>}
@@ -212,6 +212,30 @@ function Editor({ resource, item, dismiss, done }: { resource: Editable; item?: 
       <Button label="Cancelar" variant="secondary" disabled={request.isPending} onPress={dismiss} />
     </>}
   </Screen>;
+}
+
+function EventPicker({ selected, select }: { selected: string; select: (id: string) => void }) {
+  const { admin, token } = useAdmin();
+  const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState('');
+  const [limit, setLimit] = useState(10);
+  const query = useQuery({
+    queryKey: ['admin', 'eventos-vinculaveis', admin?.uid], enabled: open,
+    queryFn: async ({ signal }) => api<Page>('/admin/eventos-vinculaveis', { token: await token(), signal }),
+  });
+  const normalize = (value: string) => value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
+  const input = normalize(search.trim());
+  const items = (query.data?.items ?? []).filter(item => normalize(`${field(item, 'titulo')} ${field(item, 'codigo')}`).includes(input));
+  return <View style={{ gap: 6 }}>
+    <Row title={selected ? `Evento vinculado · ${selected}` : 'Vincular evento'} icon="calendar-outline" onPress={() => setOpen(!open)} />
+    {open && <>
+      <Input label="Buscar por nome ou código" value={search} onChangeText={(next) => { setSearch(next); setLimit(10); }} />
+      <Feedback loading={query.isPending} error={query.error} retry={() => void query.refetch()} empty={!items.length ? 'Nenhum evento publicado encontrado.' : undefined} />
+      {items.slice(0, limit).map(item => <Row key={item.id} title={field(item, 'titulo')} subtitle={`${field(item, 'codigo')} · ${displayDate(field(item, 'data'))}`} onPress={() => { select(field(item, 'codigo')); setOpen(false); }} />)}
+      {items.length > limit && <Button label="Mais eventos" variant="secondary" onPress={() => setLimit(n => n + 10)} />}
+      {!!selected && <Button label="Desvincular evento" variant="secondary" onPress={() => { select(''); setOpen(false); }} />}
+    </>}
+  </View>;
 }
 
 function Responsible({ selected, select }: { selected: string; select: (id: string) => void }) {
@@ -247,7 +271,7 @@ function Grant({ editor, dismiss, done }: { editor: Item; dismiss: () => void; d
       {disabled ? <Copy>{role}</Copy> : <Chips values={['administrador', 'superadministrador']} current={role} select={setRole} />}
       <Row title="Acesso ativo" trailing={<Switch accessibilityLabel="Acesso ativo" disabled={disabled} value={active} onValueChange={setActive} />} />
       <Copy bold>Permissões</Copy>
-      {permissions.map((permission) => <Row key={permission} title={permission} trailing={<Switch accessibilityLabel={permission} disabled={disabled} value={grants.includes(permission)} onValueChange={(on) => setGrants((prev) => on ? [...new Set([...prev, permission])] : prev.filter((p) => p !== permission))} />} />)}
+      {permissions.filter(permission => permission !== 'liturgia').map((permission) => <Row key={permission} title={permission} trailing={<Switch accessibilityLabel={permission} disabled={disabled} value={grants.includes(permission)} onValueChange={(on) => setGrants((prev) => on ? [...new Set([...prev, permission])] : prev.filter((p) => p !== permission))} />} />)}
     </Card>
     {request.error && <Copy>{request.error.message}</Copy>}
     <Button label="Salvar permissões" busy={request.isPending} disabled={disabled} onPress={() => request.mutate()} />

@@ -6,6 +6,7 @@ import { usePrefs } from '../../src/state';
 import { Button, Copy, Feedback, Icon, Row, Screen } from '../../src/ui';
 import { WordCard } from '../../src/word-card';
 import { InstallHint } from '../../src/install-hint';
+import { memberTones } from '../../src/member-tones';
 
 function SectionTitle({ children }: { children: string }) {
   return <Copy bold size={19}>{children}</Copy>;
@@ -19,9 +20,9 @@ function NextEvent({ item }: { item: Item }) {
   return <Pressable accessibilityRole="button" accessibilityLabel={`Ver evento: ${titleOf(item)}. ${detail}`}
     onPress={() => router.push(publicPath('eventos', itemId('eventos', item)))}
     style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 11, padding: 10, borderRadius: 13, borderWidth: 1, borderColor: theme.line, backgroundColor: pressed ? theme.soft : theme.surface })}>
-    {!!day && !Number.isNaN(day.valueOf()) && <View aria-hidden style={{ minWidth: 47, paddingVertical: 4, alignItems: 'center', backgroundColor: theme.soft, borderRadius: 10 }}>
-      <Copy bold size={11} color={theme.accent}>{day.toLocaleDateString('pt-BR', { month: 'short' }).replace('.', '').toUpperCase()}</Copy>
-      <Copy bold size={21} color={theme.accent}>{day.getDate()}</Copy>
+    {!!day && !Number.isNaN(day.valueOf()) && <View aria-hidden style={{ minWidth: 47, paddingVertical: 4, alignItems: 'center', backgroundColor: `${memberTones.lime.bright}54`, borderRadius: 10 }}>
+      <Copy bold size={11} color={memberTones.lime[theme.dark ? 'dark' : 'light']}>{day.toLocaleDateString('pt-BR', { month: 'short' }).replace('.', '').toUpperCase()}</Copy>
+      <Copy bold size={21} color={memberTones.lime[theme.dark ? 'dark' : 'light']}>{day.getDate()}</Copy>
     </View>}
     <View style={{ flex: 1, gap: 2 }}>
       <Copy bold>{titleOf(item)}</Copy>
@@ -42,7 +43,7 @@ export default function Home() {
   const next = rows(events).filter((item) => item.status === 'publicado' && Date.parse(field(item, 'inicioEm')) > now.valueOf())
     .sort((a, b) => Date.parse(field(a, 'inicioEm')) - Date.parse(field(b, 'inicioEm')))[0];
   const date = now.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
-  return <Screen title="Início" subtitle={date.charAt(0).toUpperCase() + date.slice(1)} settings>
+  return <Screen title="Início" subtitle={date.charAt(0).toUpperCase() + date.slice(1)} settings tone="cyan">
     <WordCard />
     <InstallHint />
     <View style={{ gap: 7 }}>

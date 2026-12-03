@@ -1,5 +1,5 @@
 import {z} from 'zod';
-import {schemas,submission} from '../../packages/shared/src';
+import {communityAnswer,schemas,submission} from '../../packages/shared/src';
 import {editAdmin,newAdmin} from './admin';
 
 const base='./';
@@ -30,6 +30,7 @@ const paths:Record<string,unknown>={
   '/liturgia':{get:endpoint('Liturgia disponível e autorizada',pub,undefined,[{name:'data',in:'query',schema:{type:'string',format:'date'}}])},
   '/evangelho':{get:endpoint('Evangelho disponível e autorizado',pub,undefined,[{name:'data',in:'query',schema:{type:'string',format:'date'}}])},
   '/leituras-diarias':{get:endpoint('Leituras do calendário brasileiro com texto bíblico de domínio público',pub,undefined,[{name:'data',in:'query',schema:{type:'string',format:'date'}}])},
+  '/novenas-automaticas':{get:endpoint('Catálogo de roteiros devocionais do Hope, ordenado pela próxima festa')},
   '/sugestoes':{post:endpoint('Envia sugestão sem cadastro',pub,submission)},
   '/presencas/iniciar':{post:endpoint('Cria referência temporária',pub,z.object({codigo:z.string()}))},
   '/presencas/status':{post:endpoint('Consulta e consome resultado',pub,z.object({referencia:z.string()}))},
@@ -39,10 +40,13 @@ const paths:Record<string,unknown>={
   '/admin/auditoria':{get:endpoint('Auditoria administrativa',secured,undefined,listQuery)},
   '/admin/presencas':{get:endpoint('Eventos com confirmação sob responsabilidade administrativa',secured,undefined,listQuery)},
   '/admin/responsaveis':{get:endpoint('Responsáveis ativos',secured,undefined,listQuery)},
+  '/admin/eventos-vinculaveis':{get:endpoint('Próximos eventos e eventos recentes para vincular a avisos',secured)},
 };
 const id=[{name:'id',in:'path',required:true,schema:{type:'string'}}];
+paths['/perguntas/{id}/respostas']={post:endpoint('Envia resposta anônima para moderação',pub,communityAnswer,id)};
+paths['/admin/perguntas/{id}/respostas/{answerId}']={put:endpoint('Publica ou remove resposta da comunidade',secured,z.strictObject({status:z.enum(['publicado','rejeitado'])}),[...id,{name:'answerId',in:'path',required:true,schema:{type:'string'}}])};
 for(const [name,schema] of [...Object.entries(schemas),['hope-fit',schemas.eventos] as const,['respostas',schemas.perguntas] as const]){
-  const filters=['eventos','hope-fit','galeria'].includes(name)?dateQuery:listQuery;
+  const filters=['eventos','hope-fit','galeria','pocket','avisos'].includes(name)?dateQuery:listQuery;
   paths[`/admin/${name}`]={get:endpoint(`Lista privada: ${name}`,secured,undefined,filters),...(!['perguntas','respostas','sugestoes'].includes(name)?{post:endpoint(`Cria: ${name}`,secured,schema)}:{})};
   if(name!=='notificacoes') paths[`/admin/${name}/{id}`]={put:endpoint(`Atualiza: ${name}`,secured,schema,id),...(!['eventos','hope-fit'].includes(name)?{delete:endpoint(`Exclui: ${name}`,secured,undefined,id)}:{})};
   if(!['termos','sugestoes'].includes(name)){
