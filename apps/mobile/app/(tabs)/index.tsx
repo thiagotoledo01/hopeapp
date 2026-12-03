@@ -1,34 +1,34 @@
 import { router } from '../../src/navigation';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { dateOf, displayDate, field, titleOf, type Item } from '../../src/api';
 import { ContentRow, itemId, publicPath, rows, todayKey, useList } from '../../src/member';
 import { usePrefs } from '../../src/state';
-import { Button, Card, Copy, Feedback, Icon, Kicker, Screen, type IconName } from '../../src/ui';
+import { Button, Copy, Feedback, Icon, Row, Screen } from '../../src/ui';
 import { WordCard } from '../../src/word-card';
 import { InstallHint } from '../../src/install-hint';
 
-function SectionTitle({ icon, children }: { icon: IconName; children: string }) {
-  return <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Icon name={icon} size={20} /><Copy bold size={20}>{children}</Copy></View>;
+function SectionTitle({ children }: { children: string }) {
+  return <Copy bold size={19}>{children}</Copy>;
 }
 
 function NextEvent({ item }: { item: Item }) {
   const { theme } = usePrefs();
   const date = field(item, 'data');
   const day = date && new Date(`${date}T12:00:00`);
-  return <Card>
-    <Kicker>PRÓXIMO ENCONTRO</Kicker>
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-      {!!day && !Number.isNaN(day.valueOf()) && <View accessible={false} style={{ minWidth: 56, padding: 6, alignItems: 'center', backgroundColor: theme.soft, borderRadius: 13 }}>
-        <Copy bold size={22} color={theme.accent}>{day.getDate()}</Copy>
-        <Copy bold size={11} color={theme.accent}>{day.toLocaleDateString('pt-BR', { month: 'short' }).replace('.', '').toUpperCase()}</Copy>
-      </View>}
-      <View style={{ flex: 1, gap: 2 }}>
-        <Copy bold size={19}>{titleOf(item)}</Copy>
-        <Copy size={13} muted>{[displayDate(date), field(item, 'horario'), field(item, 'local')].filter(Boolean).join(' · ')}</Copy>
-      </View>
+  const detail = [displayDate(date), field(item, 'horario'), field(item, 'local')].filter(Boolean).join(' · ');
+  return <Pressable accessibilityRole="button" accessibilityLabel={`Ver evento: ${titleOf(item)}. ${detail}`}
+    onPress={() => router.push(publicPath('eventos', itemId('eventos', item)))}
+    style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 11, padding: 10, borderRadius: 13, borderWidth: 1, borderColor: theme.line, backgroundColor: pressed ? theme.soft : theme.surface })}>
+    {!!day && !Number.isNaN(day.valueOf()) && <View aria-hidden style={{ minWidth: 47, paddingVertical: 4, alignItems: 'center', backgroundColor: theme.soft, borderRadius: 10 }}>
+      <Copy bold size={11} color={theme.accent}>{day.toLocaleDateString('pt-BR', { month: 'short' }).replace('.', '').toUpperCase()}</Copy>
+      <Copy bold size={21} color={theme.accent}>{day.getDate()}</Copy>
+    </View>}
+    <View style={{ flex: 1, gap: 2 }}>
+      <Copy bold>{titleOf(item)}</Copy>
+      <Copy size={13} muted>{detail}</Copy>
     </View>
-    <Button label="Ver evento" icon="arrow-forward-outline" onPress={() => router.push(publicPath('eventos', itemId('eventos', item)))} />
-  </Card>;
+    <Icon name="chevron-forward" size={16} />
+  </Pressable>;
 }
 
 export default function Home() {
@@ -45,16 +45,22 @@ export default function Home() {
   return <Screen title="Início" subtitle={date.charAt(0).toUpperCase() + date.slice(1)} settings>
     <WordCard />
     <InstallHint />
-    {next ? <NextEvent item={next} /> : <>
-      <SectionTitle icon="calendar-outline">Próximo encontro</SectionTitle>
-      <Feedback loading={events.isPending} error={events.error} retry={() => void events.refetch()} empty="Nenhum encontro agendado no momento." />
-      {events.hasNextPage && <Button label="Buscar mais eventos" variant="secondary" busy={events.isFetchingNextPage} onPress={() => void events.fetchNextPage()} />}
-    </>}
-    {(important.length > 0 || recent.length === 0) && <SectionTitle icon="megaphone-outline">{important.length ? 'Avisos importantes' : 'Avisos'}</SectionTitle>}
-    <Feedback loading={notices.isPending} error={notices.error} retry={() => void notices.refetch()} empty={!items.length ? 'Ainda não há avisos.' : undefined} />
-    {important.map((item) => <ContentRow resource="avisos" key={item.id} item={item} />)}
-    {!!recent.length && <SectionTitle icon="megaphone-outline">Avisos recentes</SectionTitle>}
-    {recent.map((item) => <ContentRow resource="avisos" key={item.id} item={item} />)}
-    {!!items.length && <Button label="Ver todos os avisos" variant="secondary" onPress={() => router.push(publicPath('avisos'))} />}
+    <View style={{ gap: 7 }}>
+      <SectionTitle>Próximo encontro</SectionTitle>
+      {next ? <NextEvent item={next} /> : <>
+        <Feedback loading={events.isPending} error={events.error} retry={() => void events.refetch()} empty="Nenhum encontro agendado no momento." />
+        {events.hasNextPage && <Button label="Buscar mais eventos" variant="secondary" busy={events.isFetchingNextPage} onPress={() => void events.fetchNextPage()} />}
+      </>}
+    </View>
+    {(important.length > 0 || recent.length === 0) && <View style={{ gap: 7 }}>
+      <SectionTitle>{important.length ? 'Avisos importantes' : 'Avisos'}</SectionTitle>
+      <Feedback loading={notices.isPending} error={notices.error} retry={() => void notices.refetch()} empty={!items.length ? 'Ainda não há avisos.' : undefined} />
+      {important.map((item) => <ContentRow resource="avisos" key={item.id} item={item} />)}
+    </View>}
+    {!!recent.length && <View style={{ gap: 7 }}>
+      <SectionTitle>Avisos recentes</SectionTitle>
+      {recent.map((item) => <ContentRow resource="avisos" key={item.id} item={item} />)}
+    </View>}
+    {!!items.length && <Row title="Ver todos os avisos" icon="megaphone-outline" onPress={() => router.push(publicPath('avisos'))} />}
   </Screen>;
 }

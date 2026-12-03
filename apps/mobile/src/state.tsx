@@ -9,7 +9,7 @@ import { supabaseLogout, supabaseMode, supabasePassword, supabaseRecover, supaba
 
 function palette(isDark: boolean) {
   const t = isDark ? tokens.dark : tokens.light;
-  return { purple:brand.purple,sky:brand.cyan,lime:brand.lime,gold:brand.amber,green:t.success,red:t.danger, dark: isDark, bg: isDark ? '#10101A' : '#F9F7FC', surface: isDark ? '#1C1928' : t.surface, line: isDark ? '#373044' : '#E9E1F0', text: t.text, muted: t.muted, accent: t.primary, onAccent:t.onPrimary, soft: t.soft };
+  return { purple:brand.purple,sky:brand.cyan,lime:brand.lime,gold:brand.amber,green:t.success,red:t.danger, dark: isDark, bg: isDark ? '#12121B' : '#F9FAFC', surface: isDark ? '#1C1928' : t.surface, line: isDark ? '#393247' : '#E4E5EE', text: isDark ? t.text : '#182033', muted: isDark ? t.muted : '#545D70', accent: isDark ? t.primary : '#6B29C4', onAccent:t.onPrimary, soft: isDark ? t.soft : '#F1E9FC' };
 }
 const light = palette(false), dark = palette(true);
 export type Theme = ReturnType<typeof palette>;

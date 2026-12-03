@@ -8,14 +8,15 @@ import { router } from './navigation';
 
 export type IconName = ComponentProps<typeof Ionicons>['name'];
 export const logo = require('../assets/logo hope.png');
-const headerLogo = require('../public/hope-192.png');
+const headerLogoDark = require('../assets/hope-header.png');
+const headerLogoLight = require('../assets/hope-header-light.png');
 export function Icon({ name, size = 22, color }: { name: IconName; size?: number; color?: string }) {
   const { theme } = usePrefs();
   return <Ionicons name={name} size={size} color={color ?? theme.accent} accessible={false} accessibilityElementsHidden importantForAccessibility="no" aria-hidden />;
 }
-export function Copy({ children, size = 15, muted, bold, color }: { children: ReactNode; size?: number; muted?: boolean; bold?: boolean; color?: string }) {
+export function Copy({ children, size = 15, muted, bold, color, lines }: { children: ReactNode; size?: number; muted?: boolean; bold?: boolean; color?: string; lines?: number }) {
   const { theme } = usePrefs();
-  return <Text style={{ color: color ?? (muted ? theme.muted : theme.text), fontSize: size, lineHeight: Math.round(size * 1.36), fontWeight: bold ? '700' : '400' }}>{children}</Text>;
+  return <Text numberOfLines={lines} style={{ color: color ?? (muted ? theme.muted : theme.text), fontSize: size, lineHeight: Math.round(size * 1.36), fontWeight: bold ? '700' : '400' }}>{children}</Text>;
 }
 export function Kicker({ children, color }: { children: ReactNode; color?: string }) {
   const { theme } = usePrefs();
@@ -34,15 +35,15 @@ export function Screen({ title, subtitle, children, back = false, admin = false,
   }, []));
   return <SafeAreaView edges={['top', 'left', 'right']} style={{ flex: 1, backgroundColor: theme.bg }}>
     <View style={{ borderBottomWidth: 1, borderColor: theme.line, backgroundColor: theme.surface }}><View style={styles.header}>
-      {back && <Action icon="arrow-back" label="Voltar" onPress={() => router.canGoBack() ? router.back() : router.replace('/')} />}
-      <View style={styles.logoPlate}><Image source={headerLogo} accessible={false} resizeMode="contain" style={{ width: 54, height: 54 }} /></View>
-      <View style={{ flex: 1, paddingLeft: 4 }}><Text ref={title ? undefined : pageHeading} {...(!title && webHeading)} accessibilityRole={title ? undefined : 'header'} style={{ color: theme.text, fontSize: 18, lineHeight: 24, fontWeight: '800' }}>Hope App</Text>{admin && <Kicker>ADMINISTRATIVO</Kicker>}</View>
-      {!admin && !back && <Action icon={theme.dark ? 'sunny-outline' : 'moon-outline'} label={theme.dark ? 'Ativar modo claro' : 'Ativar modo escuro'} disabled={!prefsReady} onPress={() => update((p) => ({ ...p, mode: p.mode === 'dark' ? 'light' : 'dark' }))} />}
-      {!admin && !hideNotifications && <Action icon="notifications-outline" label="Notificações" onPress={() => router.push('/conteudo/notificacoes')} />}
-      {settings && <Action icon="settings-outline" label="Configurações" onPress={() => router.push('/configuracoes')} />}
+      {back && <Action quiet icon="arrow-back" label="Voltar" onPress={() => router.canGoBack() ? router.back() : router.replace('/')} />}
+      <Image source={theme.dark ? headerLogoDark : headerLogoLight} accessible={false} resizeMode="contain" style={styles.headerLogo} />
+      <View style={{ flex: 1, paddingLeft: 5 }}><Text ref={title ? undefined : pageHeading} {...(!title && webHeading)} accessibilityRole={title ? undefined : 'header'} style={{ color: theme.text, fontSize: 16, lineHeight: 22, fontWeight: '800' }}>Hope App</Text>{admin && <Kicker>ADMINISTRATIVO</Kicker>}</View>
+      {!admin && !back && <Action quiet icon={theme.dark ? 'sunny-outline' : 'moon-outline'} label={theme.dark ? 'Ativar modo claro' : 'Ativar modo escuro'} disabled={!prefsReady} onPress={() => update((p) => ({ ...p, mode: p.mode === 'dark' ? 'light' : 'dark' }))} />}
+      {!admin && !hideNotifications && <Action quiet icon="notifications-outline" label="Notificações" onPress={() => router.push('/conteudo/notificacoes')} />}
+      {settings && <Action quiet icon="settings-outline" label="Configurações" onPress={() => router.push('/configuracoes')} />}
     </View></View>
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
-      {title && <View style={{ gap: 4 }}><Text ref={pageHeading} {...webHeading} accessibilityRole="header" style={{ color: theme.text, fontSize: 32, lineHeight: 44, fontWeight: '700' }}>{title}</Text>{subtitle && <Copy muted>{subtitle}</Copy>}</View>}
+      {title && <View style={{ gap: 2 }}><Text ref={pageHeading} {...webHeading} accessibilityRole="header" style={{ color: theme.text, fontSize: 28, lineHeight: 35, fontWeight: '800' }}>{title}</Text>{subtitle && <Copy size={14} muted>{subtitle}</Copy>}</View>}
       {children}
     </ScrollView>
   </SafeAreaView>;
@@ -51,9 +52,9 @@ export function Card({ children, style }: { children: ReactNode; style?: ViewSty
   const { theme } = usePrefs();
   return <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.line }, style]}>{children}</View>;
 }
-export function Action({ icon, label, onPress, disabled = false }: { icon: IconName; label: string; onPress: () => void; disabled?: boolean }) {
+export function Action({ icon, label, onPress, disabled = false, quiet = false }: { icon: IconName; label: string; onPress: () => void; disabled?: boolean; quiet?: boolean }) {
   const { theme } = usePrefs();
-  return <Pressable style={({ pressed }) => [styles.action, { backgroundColor: pressed ? theme.line : theme.soft, opacity: disabled ? 0.5 : 1 }]} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled }} disabled={disabled} onPress={onPress}><Icon name={icon} size={19} /></Pressable>;
+  return <Pressable style={({ pressed }) => [styles.action, { backgroundColor: pressed ? theme.line : quiet ? 'transparent' : theme.soft, opacity: disabled ? 0.5 : 1 }]} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled }} disabled={disabled} onPress={onPress}><Icon name={icon} size={20} color={quiet ? theme.text : theme.accent} /></Pressable>;
 }
 export function Button({ label, onPress, icon, variant = 'primary', busy, disabled }: { label: string; onPress: () => void; icon?: IconName; variant?: 'primary' | 'secondary' | 'green' | 'danger'; busy?: boolean; disabled?: boolean }) {
   const { theme } = usePrefs();
@@ -63,9 +64,9 @@ export function Button({ label, onPress, icon, variant = 'primary', busy, disabl
     {busy ? <ActivityIndicator color={fg} /> : icon && <Icon name={icon} color={fg} size={18} />}<Copy bold color={fg}>{label}</Copy>
   </Pressable>;
 }
-export function Row({ title, subtitle, icon, tone, onPress, trailing }: { title: string; subtitle?: string; icon?: IconName; tone?: string; onPress?: () => void; trailing?: ReactNode }) {
+export function Row({ title, subtitle, meta, icon, tone, onPress, trailing }: { title: string; subtitle?: string; meta?: string; icon?: IconName; tone?: string; onPress?: () => void; trailing?: ReactNode }) {
   const { theme } = usePrefs();
-  const inner = <>{icon && <View style={[styles.badge, { backgroundColor: tone ? `${tone}33` : theme.soft }]}><Icon name={icon} color={tone ? (theme.dark ? '#FFF' : '#302147') : theme.accent} size={20} /></View>}<View style={{ flex: 1 }}><Copy bold>{title}</Copy>{!!subtitle && <Copy muted size={13}>{subtitle}</Copy>}</View>{trailing ?? (onPress && <Icon name="chevron-forward" size={16} />)}</>;
+  const inner = <>{icon && <View style={[styles.badge, { backgroundColor: tone ? `${tone}33` : theme.soft }]}><Icon name={icon} color={tone ? (theme.dark ? '#FFF' : '#302147') : theme.accent} size={19} /></View>}<View style={{ flex: 1, gap: 2 }}><Copy bold>{title}</Copy>{!!subtitle && <Copy muted size={13} lines={meta ? 2 : undefined}>{subtitle}</Copy>}{!!meta && <Copy muted size={12}>{meta}</Copy>}</View>{trailing ?? (onPress && <Icon name="chevron-forward" size={15} />)}</>;
   const style = [styles.row, { backgroundColor: theme.surface, borderColor: theme.line }];
   return onPress ? <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [...style, { opacity: pressed ? 0.72 : 1 }]}>{inner}</Pressable> : <View style={style}>{inner}</View>;
 }
@@ -84,14 +85,14 @@ export function Feedback({ loading, error, retry, empty }: { loading?: boolean; 
   return empty ? <Card><Icon name="sparkles-outline" /><Copy muted>{empty}</Copy></Card> : null;
 }
 export const styles = StyleSheet.create({
-  header: { minHeight: 66, width: '100%', maxWidth: 680, alignSelf: 'center', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 18, gap: 8 },
-  logoPlate: { width: 40, height: 40, borderRadius: 11, backgroundColor: '#030303', overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
-  content: { padding: 18, gap: 18, width: '100%', alignSelf: 'center', maxWidth: 680, paddingBottom: 36 },
-  card: { borderWidth: 1, borderRadius: 22, padding: 16, gap: 10 },
-  row: { borderWidth: 1, borderRadius: 17, padding: 12, flexDirection: 'row', alignItems: 'center', gap: 11, minHeight: 60 },
+  header: { minHeight: 56, width: '100%', maxWidth: 680, alignSelf: 'center', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, gap: 3 },
+  headerLogo: { width: 35, height: 40 },
+  content: { padding: 16, gap: 14, width: '100%', alignSelf: 'center', maxWidth: 680, paddingBottom: 32 },
+  card: { borderWidth: 1, borderRadius: 16, padding: 14, gap: 10 },
+  row: { borderWidth: 1, borderRadius: 13, padding: 10, flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 56 },
   action: { width: 44, height: 44, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
-  badge: { width: 42, height: 42, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  button: { flexDirection: 'row', minHeight: 48, paddingVertical: 10, paddingHorizontal: 12, gap: 8, alignItems: 'center', justifyContent: 'center', borderRadius: 13 },
+  badge: { width: 36, height: 36, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  button: { flexDirection: 'row', minHeight: 46, paddingVertical: 10, paddingHorizontal: 12, gap: 8, alignItems: 'center', justifyContent: 'center', borderRadius: 11 },
   input: { minHeight: 47, borderRadius: 11, borderWidth: 1, padding: 11, fontSize: 15 },
   chip: { paddingHorizontal: 12, paddingVertical: 8, minHeight:44, justifyContent:'center', borderRadius: 30 },
 });

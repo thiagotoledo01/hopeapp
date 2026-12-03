@@ -4,13 +4,14 @@ import { router } from './navigation';
 import { useEffect, useRef, useState } from 'react';
 import { AppState, Image, Linking, Platform, Pressable, Share, View } from 'react-native';
 import { ApiError, api, asPage, dateOf, descriptionOf, displayDate, field, text, titleOf, type Item, type Page } from './api';
+import { calendarCategory, calendarColors, type CalendarCategory } from './calendar-colors';
 import { catalog, type PublicResource } from './catalog';
 import { readingDay, type DailyReadingDay } from './daily-sources';
 import { eventReminderTime } from './event-reminder';
 import { cancelReminder, scheduleReminder } from './notifications';
 import { readPresence, writePresence, type DevicePresence } from './presence-store';
 import { usePrefs } from './state';
-import { Action, Button, Card, Chips, Copy, Feedback, Icon, Input, Kicker, Row, Screen } from './ui';
+import { Action, Button, Card, Chips, Copy, Feedback, Icon, Input, Kicker, Row, Screen, type IconName } from './ui';
 
 export const publicPath = (resource: PublicResource, id?: string) => id ? { pathname: '/conteudo/[resource]/[id]' as const, params: { resource, id } } : { pathname: '/conteudo/[resource]' as const, params: { resource } };
 export const itemId = (resource: PublicResource, item: Item) => resource === 'eventos' || resource === 'hope-fit' ? field(item, 'codigo') || item.id : item.id;
@@ -31,6 +32,10 @@ function isCurrent(item:Item) {
   const expires=field(item,'expiraEm');
   return !expires||Date.parse(expires)>Date.now();
 }
+const noticeIcons: Record<CalendarCategory, IconName> = {
+  Geral: 'megaphone-outline', Oração: 'book-outline', Evento: 'calendar-outline', Voluntariado: 'heart-outline', 'Hope Fit': 'fitness-outline',
+};
+
 export function ContentRow({ resource, item }: { resource: PublicResource; item: Item }) {
   const { prefs, update } = usePrefs();
   const [title, , icon, tone] = catalog[resource];
@@ -41,6 +46,10 @@ export function ContentRow({ resource, item }: { resource: PublicResource; item:
     if (resource === 'notificacoes') update((p) => ({ ...p, read: [...new Set([...p.read, id])] }));
     router.push(publicPath(resource, id));
   };
+  if (resource === 'avisos') {
+    const category = calendarCategory('avisos', field(item, 'categoria'));
+    return <Row title={titleOf(item)} subtitle={descriptionOf(item)} meta={detail} icon={noticeIcons[category]} tone={calendarColors[category]} onPress={open} />;
+  }
   if (image && (['pocket', 'galeria', 'novenas', 'eventos', 'hope-fit'] as string[]).includes(resource)) return <Pressable accessibilityRole="button" onPress={open}>
     <Card style={{ padding: 0, overflow: 'hidden' }}><Image source={{ uri: image }} accessibilityIgnoresInvertColors style={{ height: 150, width: '100%' }} /><View style={{ paddingHorizontal: 14, paddingBottom: 14, gap: 4 }}><Kicker>{field(item, 'categoria') || title}</Kicker><Copy size={19} bold>{titleOf(item)}</Copy><Copy size={13} muted>{detail || descriptionOf(item)}</Copy></View></Card>
   </Pressable>;
@@ -361,15 +370,24 @@ export function Daily() {
     </Card>
     <Feedback loading={query.isPending} error={query.error} retry={() => void query.refetch()} empty={!readings.length ? 'Nenhuma leitura disponível para esta data.' : undefined} />
     {!!query.data && !!readings.length && <>
-      <Card>
-        {!!query.data.cor && <Kicker>{query.data.cor.toUpperCase()}</Kicker>}
-        <Copy size={23} bold>{query.data.titulo}</Copy>
-        <Copy size={13} muted>Texto bíblico: Bíblia Portuguesa Mundial, domínio público. Não é a tradução oficial do lecionário da CNBB.</Copy>
-        <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+      <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#3D2461', borderColor: '#513474' }}>
+        <View style={{ flex: 1, gap: 5 }}>
+          {!!query.data.cor && <Kicker color="#F4D8FF">{query.data.cor.toUpperCase()}</Kicker>}
+          <Copy size={22} color="#FFF" bold>{query.data.titulo}</Copy>
+        </View>
+        <View style={{ borderRadius: 20, backgroundColor: '#FFFFFF18', padding: 11 }}>
+          <Icon name="flame-outline" color="#FFCE90" size={29} />
+        </View>
+      </Card>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+        <View style={{ flex: 1, minWidth: 150 }}>
+          <Copy size={13} muted>Texto bíblico: Bíblia Portuguesa Mundial, domínio público. Não é a tradução oficial do lecionário da CNBB.</Copy>
+        </View>
+        <View style={{ flexDirection: 'row', gap: 6 }}>
           <Action icon="remove" label="Diminuir texto" disabled={fontSize <= 13} onPress={() => setFontSize(n => n - 1)} />
           <Action icon="add" label="Aumentar texto" disabled={fontSize >= 28} onPress={() => setFontSize(n => n + 1)} />
         </View>
-      </Card>
+      </View>
       {readings.map((reading, index) => <Card key={`${reading.referencia}:${index}`}>
         <Kicker>{reading.rotulo.toUpperCase()}</Kicker>
         <Copy size={20} bold>{reading.referencia}</Copy>

@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 240" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="sky" x2=".83" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#24153e"/>
+      <stop offset=".48" stop-color="#553061"/>
+      <stop offset=".8" stop-color="#a85868"/>
+      <stop offset="1" stop-color="#f2a276"/>
+    </linearGradient>
+    <radialGradient id="glow" cx=".79" cy=".73" r=".5">
+      <stop stop-color="#ffd29e" stop-opacity=".88"/>
+      <stop offset=".55" stop-color="#ed936d" stop-opacity=".45"/>
+      <stop offset="1" stop-color="#ed936d" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="veil">
+      <stop stop-color="#21152f"/>
+      <stop offset=".46" stop-color="#21152f" stop-opacity=".79"/>
+      <stop offset=".72" stop-color="#21152f" stop-opacity=".16"/>
+      <stop offset="1" stop-color="#21152f" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h640v240H0z"/>
+  <path fill="url(#glow)" d="M0 0h640v240H0z"/>
+  <circle cx="507" cy="164" r="31" fill="#ffce93" opacity=".86"/>
+  <g fill="none" stroke="#ffd1b5" stroke-linecap="round" opacity=".26">
+    <path d="M380 118h82m-105 9h59m130 8h73m-82 14h53m-145 8h18"/>
+    <path d="M447 86h41m62 16h38m-168 2h24" opacity=".7"/>
+  </g>
+  <g fill="#ffe6cd" opacity=".72">
+    <circle cx="498" cy="35" r="1.6"/><circle cx="554" cy="53" r="1.4"/><circle cx="601" cy="32" r="1.2"/>
+    <path d="M577 68v12m-6-6h12" fill="none" stroke="#ffe6cd" stroke-width="1.2" stroke-linecap="round"/>
+  </g>
+  <path fill="#73506e" d="M0 178q72-14 133 1t100 9q72-17 146-5t143-3q61-16 118 7v53H0z"/>
+  <path fill="#49304f" d="M0 195q79-14 141 2t149 11q76-9 133-19t123 6q53 12 94 4v41H0z"/>
+  <path fill="#2d203d" d="M0 211q73 4 134 10t149 3q73-1 119-13t105-8q71 0 133 17v20H0z"/>
+  <path d="M518 83v122m-23-88h46" fill="none" stroke="#36213d" stroke-linecap="round" stroke-width="9"/>
+  <path d="M522 85v112m-20-77h39" fill="none" stroke="#ffd5a6" stroke-linecap="round" stroke-opacity=".38" stroke-width="1.5"/>
+  <path fill="url(#veil)" d="M0 0h640v240H0z"/>
+</svg>
