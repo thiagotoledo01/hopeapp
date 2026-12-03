@@ -170,6 +170,35 @@ test('Migração PostgreSQL e Hope API no modo Supabase',async t=>{
     assert.equal((await call('/admin/sugestoes','GET',undefined,'normal-fixture')).status,403);
     assert.equal((await call('/admin/sugestoes','GET',undefined,admin)).body.data.items.length,1);
   });
+  await t.test('exclusão por titular retira evento da Agenda e do Hopiou, sem apagar auditoria nem reutilizar código',async()=>{
+    const admin='local-fixture';
+    const input={titulo:'Encontro antigo de teste',descricao:'Evento de teste já encerrado',categoria:'Encontros Hope',data:'2020-03-01',horario:'19:30',local:'Salão',administradorId:uid,status:'publicado',confirmacaoHabilitada:true};
+    const first=await call('/admin/eventos','POST',input,admin);
+    assert.equal(first.status,201);
+    const code=first.body.data.id, path=`/admin/eventos/${code}`;
+    await db.collection('eventos').doc(code).update({quantidadeConfirmados:3});
+    const otherAdmin=db.collection('administradores').doc(ordinary);
+    await otherAdmin.update({permissoes:['eventos']});
+    try { assert.equal((await call(path,'DELETE',undefined,'normal-fixture')).status,403); }
+    finally { await otherAdmin.update({permissoes:[]}); }
+    const linked=await call('/admin/avisos','POST',{titulo:'Aviso que mantém o vínculo',descricao:'Comunicado de teste',categoria:'Evento',eventoCodigo:code},admin);
+    assert.equal(linked.status,201);
+    assert.equal((await call(path,'DELETE',undefined,admin)).body.error.code,'AVISO_VINCULADO');
+    assert.equal((await call(`/admin/avisos/${linked.body.data.id}`,'DELETE',undefined,admin)).status,200);
+    assert.equal((await call(path,'DELETE',undefined,admin)).status,200);
+    assert.equal((await call(`/eventos/${code}`)).status,404);
+    assert.equal((await call(path,'PUT',input,admin)).status,404);
+    assert.equal((await call('/presencas/iniciar','POST',{codigo:code})).status,409);
+    for(const listing of ['/admin/eventos','/admin/presencas']){
+      assert.ok(!(await call(listing,'GET',undefined,admin)).body.data.items.some((row:{id:string})=>row.id===code));
+    }
+    assert.equal((await db.collection('eventos').doc(code).get()).data()?.quantidadeConfirmados,3);
+    assert.ok((await db.collection('auditoria').get()).docs.some(doc=>doc.data()?.acao==='DELETE'&&doc.data()?.id===code));
+    const upcoming=await call('/admin/eventos','POST',{...input,data:'2098-12-17'},admin);
+    assert.equal(upcoming.status,201);
+    assert.notEqual(upcoming.body.data.id,code);
+    assert.equal((await call(`/admin/eventos/${upcoming.body.data.id}`,'DELETE',undefined,admin)).body.error.code,'EVENTO_FUTURO');
+  });
   await t.test('Web Push: permissão, fila, entrega, lembretes e retirada do consentimento',async subtest=>{
     const env={
       HOPE_VAPID_PUBLIC_KEY:'A'.repeat(87),HOPE_VAPID_PRIVATE_KEY:'A'.repeat(43),

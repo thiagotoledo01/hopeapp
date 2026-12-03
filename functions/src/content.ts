@@ -3,7 +3,7 @@ import {FieldPath,Timestamp,type Firestore,type DocumentData,type Query} from 'f
 import {getMessaging} from 'firebase-admin/messaging';
 import {Router} from 'express';
 import {z} from 'zod';
-import {communityAnswer,eventCategories,fitCategories,noticeCategories,noticeColors,noticeExpiryDay,prayerCategories,questionCategories,suggestionCategories,schemas,submission,type Resource} from '../../packages/shared/src';
+import {communityAnswer,eventCanBeRemoved,eventCategories,fitCategories,noticeCategories,noticeColors,noticeExpiryDay,prayerCategories,questionCategories,suggestionCategories,schemas,submission,type Resource} from '../../packages/shared/src';
 import {ApiError,emulator,guards,ok,type Admin,type Runtime} from './http';
 import {moderate} from './moderation';
 import {dailyReadings} from './daily-readings';
@@ -47,6 +47,7 @@ const serialize=(value:DocumentData)=>Object.fromEntries(Object.entries(value).f
 const visible=(row:DocumentData)=> (!row.publicarApos || row.publicarApos.toMillis()<=Date.now())&&(!row.expirarApos || row.expirarApos.toMillis()>Date.now());
 const canRead=(resource:string,row:DocumentData)=>(row.status==='publicado'||resource==='eventos'&&row.status==='cancelado')&&visible(row);
 const notFound=()=>new ApiError(404,'NAO_ENCONTRADO','Conteúdo não encontrado.');
+const eventRemoved=(row:DocumentData|undefined)=>row?.status==='excluido';
 const authorizedFor=(admin:Admin,p:string)=>admin.role==='superadministrador'||admin.permissoes.includes(p as never);
 type Answer = {id:string;texto:string;status:'pendente'|'publicado';criadoEm:string};
 const answersOf=(row:DocumentData):Answer[]=>Array.isArray(row.respostasComunidade)?row.respostasComunidade:[];
@@ -165,7 +166,7 @@ export function contentRouter(db:Firestore,guard:ReturnType<typeof guards>,runti
     const actor=res.locals.admin as Admin;
     const events=source(db,'eventos');
     const query=actor.role==='superadministrador'?events:events.where('administradorId','==',actor.uid);
-    const page=await list(query,req.query,row=>row.confirmacaoHabilitada===true);
+    const page=await list(query,req.query,row=>!eventRemoved(row)&&row.confirmacaoHabilitada===true);
     ok(res,{...page,items:page.items.map(row=>{
       const {id,codigo,titulo,data,horario,status,responsavel,administradorId,prazoConfirmacao,quantidadeConfirmados,limiteParticipantes}=row as DocumentData;
       return {id,codigo,titulo,data,horario,status,responsavel,administradorId,prazoConfirmacao,quantidadeConfirmados,limiteParticipantes};
@@ -237,7 +238,7 @@ export function contentRouter(db:Firestore,guard:ReturnType<typeof guards>,runti
     return guard.authorize(resourcePermission(requested==='respostas'?'perguntas':requested))(req,res,next);
   },async(req,res)=>{
     const requested=String(req.params.resource),resource=storageResource(requested);
-    const page=await list(source(db,resource),req.query,row=>requested!=='hope-fit'||row.categoria==='Hope Fit',listOrder(resource));
+    const page=await list(source(db,resource),req.query,row=>(resource!=='eventos'||!eventRemoved(row))&&(requested!=='hope-fit'||row.categoria==='Hope Fit'),listOrder(resource));
     ok(res,{...page,items:page.items.map(row=>simplify(resource,row))});
   });
   const writeGate=(method:'POST'|'PUT'|'DELETE')=>[
@@ -251,6 +252,9 @@ export function contentRouter(db:Firestore,guard:ReturnType<typeof guards>,runti
       const requested=String(req.params.resource),resource=storageResource(requested) as Resource;
       const actor=res.locals.admin as Admin;
       const collection=source(db,resource);
+      if(method==='DELETE'&&resource==='eventos'&&actor.role!=='superadministrador'){
+        throw new ApiError(403,'PERMISSAO','Somente o superadministrador pode excluir eventos.');
+      }
       const input=method==='DELETE'?null:schemas[resource].parse(requested==='hope-fit'?{...req.body,categoria:'Hope Fit'}:req.body) as DocumentData;
       if(method==='POST'&&(resource==='perguntas'||resource==='sugestoes')) throw notFound();
       if(resource==='notificacoes'){
@@ -282,13 +286,29 @@ export function contentRouter(db:Firestore,guard:ReturnType<typeof guards>,runti
         const previous=(await tx.get(doc)).data();
         if(method==='POST'&&previous) throw new ApiError(409,'EXISTE','Já existe conteúdo com este identificador.');
         if(method!=='POST'&&!previous) throw notFound();
+        if(resource==='eventos'&&eventRemoved(previous)){
+          if(method==='DELETE') return {id};
+          throw notFound();
+        }
         if(requested==='hope-fit'&&previous&&previous.categoria!=='Hope Fit') throw notFound();
         if(resource==='eventos'&&previous?.categoria==='Hope Fit'&&!authorizedFor(actor,'hope-fit')) throw new ApiError(403,'PERMISSAO','Você não gerencia o Hope Fit.');
         const pub=projection(db,resource,id);
         let enfileirado=false;
         if(method==='DELETE'){
-          if(resource==='eventos') throw new ApiError(409,'ARQUIVE_EVENTO','Arquive ou cancele o evento em vez de excluí-lo.');
-          tx.delete(doc);tx.delete(pub);
+          if(resource==='eventos'){
+            if(!eventCanBeRemoved(previous?.status,previous?.inicioEm,Date.parse(now))){
+              throw new ApiError(409,'EVENTO_FUTURO','Este evento ainda não ocorreu. Para retirá-lo da agenda, cancele ou arquive.');
+            }
+            const linked=await tx.get(db.collection('publicacoes').doc('avisos').collection('itens').where('eventoCodigo','==',id));
+            if(linked.docs.some(notice=>{
+              const data=notice.data();
+              return data.status==='publicado'&&(!data.expirarApos||data.expirarApos.toMillis()>Date.parse(now));
+            })) throw new ApiError(409,'AVISO_VINCULADO','Desvincule o evento do aviso publicado ou arquive o aviso antes de excluir.');
+            tx.update(doc,{status:'excluido',statusAnterior:previous?.status,excluidoEm:now,atualizadoEm:now});
+          }else{
+            tx.delete(doc);
+          }
+          tx.delete(pub);
         }else if(input){
           const data:DocumentData={...input,criadoEm:previous?.criadoEm??now,atualizadoEm:now};
           if(resource==='perguntas'||resource==='sugestoes') Object.assign(data,{texto:previous?.texto,...(previous?.categoria?{categoria:previous.categoria}:{}),moderacao:previous?.moderacao,...retention(resource,input.status)});
@@ -316,7 +336,7 @@ export function contentRouter(db:Firestore,guard:ReturnType<typeof guards>,runti
             }
             if(input.eventoCodigo){
               const event=(await tx.get(source(db,'eventos').doc(input.eventoCodigo))).data();
-              if(!event||(input.eventoCodigo!==previous?.eventoCodigo&&event.status!=='publicado')||
+              if(!event||eventRemoved(event)||(input.eventoCodigo!==previous?.eventoCodigo&&event.status!=='publicado')||
                 (input.confirmacaoHabilitada&&(!event.confirmacaoHabilitada||(data.status==='publicado'&&event.status!=='publicado')))) throw new ApiError(400,'EVENTO','Vincule um evento publicado e, se precisar, com confirmação habilitada.');
             }
           }

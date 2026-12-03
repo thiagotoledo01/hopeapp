@@ -1,4 +1,4 @@
-import { permissions } from '@hope/shared';
+import { eventCanBeRemoved, permissions } from '@hope/shared';
 import { useInfiniteQuery, useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Redirect } from 'expo-router';
 import { router } from './navigation';
@@ -164,11 +164,14 @@ function Editor({ resource, item, dismiss, done }: { resource: Editable; item?: 
   const [draft, setDraft] = useState(() => initialValues(resource, item));
   const [confirm, setConfirm] = useState<'delete' | 'notify'>();
   const change = (key: string, value: unknown) => setDraft((d) => ({ ...d, [key]: value }));
+  const isEvent = resource === 'eventos' || resource === 'hope-fit';
+  const showDelete = !!item && !noDelete.includes(resource) && (!isEvent || admin?.role === 'superadministrador');
+  const canDelete = showDelete && (!isEvent || eventCanBeRemoved(item?.status, item?.inicioEm));
   const request = useMutation({
     mutationFn: async (method: 'POST' | 'PUT' | 'DELETE') => api(`/admin/${resource}${item ? `/${encodeURIComponent(item.id)}` : ''}`, {
       method, token: await token(), body: method === 'DELETE' ? undefined : payload(resource, draft),
     }),
-    onSuccess: (_, method) => done(method === 'DELETE' ? 'Conteúdo excluído.' : resource === 'notificacoes' ? 'Notificação enviada.' : 'Alterações salvas.'),
+    onSuccess: (_, method) => done(method === 'DELETE' ? (isEvent ? 'Evento excluído da agenda e do histórico.' : 'Conteúdo excluído.') : resource === 'notificacoes' ? 'Notificação enviada.' : 'Alterações salvas.'),
   });
   return <Screen title={`${item ? 'Editar' : 'Novo'} · ${adminResources[resource][0]}`} admin back>
     {(resource === 'perguntas' || resource === 'sugestoes') && item && <Card><Kicker>ENVIO ANÔNIMO</Kicker><Copy>{field(item, 'texto')}</Copy><Copy muted>{field(item, 'categoria')}</Copy></Card>}
@@ -203,12 +206,13 @@ function Editor({ resource, item, dismiss, done }: { resource: Editable; item?: 
     </Card>
     {request.error && <Card><Copy>{request.error.message}</Copy></Card>}
     {confirm ? <Card>
-      <Copy bold>{confirm === 'notify' ? 'Enviar esta notificação a todos os inscritos?' : 'Excluir este conteúdo de forma permanente?'}</Copy>
-      <Button label={confirm === 'notify' ? 'Confirmar envio real' : 'Confirmar exclusão'} variant="danger" busy={request.isPending} onPress={() => request.mutate(confirm === 'notify' ? 'POST' : 'DELETE')} />
+      <Copy bold>{confirm === 'notify' ? 'Enviar esta notificação a todos os inscritos?' : isEvent && item ? `Excluir “${labelOf(item)}” (${item.id}) da agenda e do histórico? O código não será reutilizado.` : 'Excluir este conteúdo de forma permanente?'}</Copy>
+      <Button label={confirm === 'notify' ? 'Confirmar envio real' : 'Confirmar exclusão'} variant="danger" busy={request.isPending} disabled={confirm === 'delete' && !canDelete} onPress={() => request.mutate(confirm === 'notify' ? 'POST' : 'DELETE')} />
       <Button label="Voltar à edição" disabled={request.isPending} variant="secondary" onPress={() => setConfirm(undefined)} />
     </Card> : <>
       <Button label={resource === 'notificacoes' ? 'Revisar envio' : 'Salvar'} busy={request.isPending} onPress={() => resource === 'notificacoes' ? setConfirm('notify') : request.mutate(item ? 'PUT' : 'POST')} />
-      {!!item && !noDelete.includes(resource) && <Button label="Excluir" variant="danger" disabled={request.isPending} onPress={() => setConfirm('delete')} />}
+      {showDelete && !canDelete && <Copy muted>Só é possível excluir rascunhos ou eventos cuja data e hora de início já passaram.</Copy>}
+      {showDelete && <Button label={isEvent ? 'Excluir evento' : 'Excluir'} variant="danger" disabled={request.isPending || !canDelete} onPress={() => setConfirm('delete')} />}
       <Button label="Cancelar" variant="secondary" disabled={request.isPending} onPress={dismiss} />
     </>}
   </Screen>;

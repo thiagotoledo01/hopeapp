@@ -3,7 +3,7 @@ import { ArrowLeft, ChevronLeft, ChevronRight, ClipboardList, Copy, Eye, Filter,
 import { useSearchParams } from 'react-router-dom';
 import { api, errorMessage, list, supabaseMode, type Page, type RecordItem } from './api';
 import { attendance, canAccess, config, dateLabel, idOf, nice, rowTitle, schemaFor, statuses, text, type Field, type ResourceKey } from './resources';
-import { noticeExpiryDay } from '../../../packages/shared/src/index';
+import { eventCanBeRemoved, noticeExpiryDay } from '../../../packages/shared/src/index';
 
 const labels: Record<string, string> = { categoria: 'Categoria', data: 'Data', local: 'Local', status: 'Status', atividade: 'Atividade', criadoEm: 'Registrado em', tema: 'Tema', destino: 'Destino', email: 'E-mail', role: 'Papel', ativo: 'Acesso', acao: 'Ação', recurso: 'Recurso', nivel: 'Nível', codigo: 'Código', quantidadeConfirmados: 'Confirmados', limiteParticipantes: 'Limite', url: 'Link', respostasComunidade: 'Respostas pendentes' };
 const displayNames: Record<string, string> = { nao_lida: 'Não lida', em_analise: 'Em análise', oracao: 'Oração', superadministrador: 'Superadministrador', administrador: 'Administrador', rejeitado: 'Rejeitado', POST: 'Criação', PUT: 'Edição', DELETE: 'Exclusão' };
@@ -241,7 +241,8 @@ function Editor({ resource, row, profile, onBack, onSaved }: { resource: Resourc
   const viewOnly = setup.readOnly || (resource === 'notificacoes' && !!row) || protectedAdmin || protectedEvent;
   const path = resource === 'administradores' ? '/administradores' : `/admin/${resource}`;
   const endpoint = row ? `${path}/${encodeURIComponent(idOf(row))}` : path;
-  const canDelete = row && !viewOnly && !isEvent && (resource !== 'administradores'||supabaseMode) && resource !== 'notificacoes';
+  const showDelete = row && !viewOnly && (!isEvent || profile.role === 'superadministrador') && (resource !== 'administradores'||supabaseMode) && resource !== 'notificacoes';
+  const canDelete = showDelete && (!isEvent || eventCanBeRemoved(row.status, row.inicioEm));
   const submitLabel = resource === 'notificacoes' ? 'Enviar agora' : row ? 'Salvar alterações' : resource === 'administradores' ? 'Criar administrador' : isEvent ? 'Criar evento' : resource === 'avisos' ? (values.status === 'publicado' ? 'Publicar aviso' : 'Salvar aviso') : 'Criar registro';
 
   async function submit(event: FormEvent) {
@@ -272,7 +273,7 @@ function Editor({ resource, row, profile, onBack, onSaved }: { resource: Resourc
   async function remove() {
     if (!canDelete) return;
     setBusy(true); setError('');
-    try { await api(endpoint, { method: 'DELETE' }); onSaved('Registro excluído.'); }
+    try { await api(endpoint, { method: 'DELETE' }); onSaved(isEvent ? 'Evento excluído da agenda e do histórico do painel.' : 'Registro excluído.'); }
     catch (reason) { setError(errorMessage(reason)); }
     finally { setBusy(false); setConfirmDelete(false); }
   }
@@ -286,15 +287,17 @@ function Editor({ resource, row, profile, onBack, onSaved }: { resource: Resourc
         {resource === 'perguntas' && <p className="notice">Após publicar a pergunta, ela poderá receber respostas anônimas. Só aparecem no app as respostas aprovadas pela equipe.</p>}
         {resource === 'notificacoes' && <p className="notice">Ao enviar, a notificação será encaminhada agora. Revise o conteúdo antes de confirmar.</p>}
         {resource === 'administradores' && supabaseMode && <p className="notice">{row?.exclusaoPendente ? 'A conta está inativa. Use Excluir para tentar finalizar a exclusão.' : row ? 'Alterar o e-mail invalida o acesso anterior. A pessoa deve redefinir a senha pelo novo endereço.' : 'Nenhum e-mail é enviado automaticamente. Oriente a pessoa a usar “Esqueci minha senha”.'}</p>}
-        {isEvent && row && <div className="inbox-message"><strong>Código do evento</strong><Code code={String(row.codigo ?? idOf(row))} /><p>{text(row.quantidadeConfirmados)} confirmações · Para retirar um evento da agenda, altere o status para arquivado ou cancelado.</p></div>}
+        {isEvent && row && <div className="inbox-message"><strong>Código do evento</strong><Code code={String(row.codigo ?? idOf(row))} /><p>{text(row.quantidadeConfirmados)} confirmações · Para retirar um evento futuro da Agenda, cancele ou arquive.</p>
+          {showDelete && !canDelete && <p>Só é possível excluir rascunhos ou eventos cuja data e hora de início já passaram.</p>}
+        </div>}
         {isEvent && !row && <p className="notice">O código do evento será gerado automaticamente ao salvar.</p>}
         {loadError && <p className="notice danger" role="alert">{loadError}</p>}
         <fieldset disabled={busy} className="form-grid editor-fields">
           {fields.map((field) => <FieldInput key={field.key} field={resource === 'eventos' && field.key === 'categoria' && !canAccess(profile, 'hope-fit') ? { ...field, options: field.options?.filter((value) => value !== 'Hope Fit') } : field} value={values[field.key]} onChange={(value) => setValues((current) => ({ ...current, [field.key]: value }))} responsibles={responsibles} error={issues[field.key]} />)}
         </fieldset>
         {error && <p className="notice danger" role="alert">{error} {issues['']}</p>}
-        {confirmDelete && <div className="notice danger"><p>{resource==='administradores'?'Excluir esta conta e retirar o acesso ao painel? O histórico dos eventos será preservado.':'Excluir este registro permanentemente?'}</p><div className="button-row"><button type="button" className="button" disabled={busy} onClick={() => setConfirmDelete(false)}>Cancelar exclusão</button><button type="button" className="button destructive" onClick={() => void remove()} disabled={busy}>Confirmar exclusão</button></div></div>}
-        <div className="editor-actions">{canDelete && !confirmDelete && <button type="button" className="button ghost-danger" onClick={() => setConfirmDelete(true)} disabled={busy}><Trash2 size={16} /> Excluir</button>}
+        {confirmDelete && <div className="notice danger"><p>{isEvent && row ? `Excluir “${rowTitle(row)}” (${idOf(row)}) da agenda e do histórico do painel? A ação fica registrada na auditoria e o código não será reutilizado.` : resource==='administradores'?'Excluir esta conta e retirar o acesso ao painel? O histórico dos eventos será preservado.':'Excluir este registro permanentemente?'}</p><div className="button-row"><button type="button" className="button" disabled={busy} onClick={() => setConfirmDelete(false)}>Cancelar exclusão</button><button type="button" className="button destructive" onClick={() => void remove()} disabled={busy || !canDelete}>Confirmar exclusão</button></div></div>}
+        <div className="editor-actions">{showDelete && !confirmDelete && <button type="button" className="button ghost-danger" onClick={() => setConfirmDelete(true)} disabled={busy || !canDelete}><Trash2 size={16} /> {isEvent ? 'Excluir evento' : 'Excluir'}</button>}
           <div className="button-row"><button className="button" type="button" onClick={onBack}>Cancelar</button><button type="submit" className="button primary" disabled={busy || confirmDelete || row?.exclusaoPendente === true}>{resource === 'notificacoes' && <Send size={16} />}{busy ? 'Aguarde…' : submitLabel}</button></div>
         </div>
       </form>}

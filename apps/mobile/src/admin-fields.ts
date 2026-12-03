@@ -35,7 +35,7 @@ export type AdminResource = Editable | 'administradores' | 'auditoria' | 'presen
 export const labelOf = (item: Item) => typeof item.termo === 'string' ? item.termo : typeof item.acao === 'string' ? `${item.acao} · ${String(item.recurso ?? '')}` : titleOf(item);
 export const noCreate: AdminResource[] = ['perguntas', 'sugestoes', 'auditoria', 'administradores', 'presencas'];
 export const noEdit: AdminResource[] = ['notificacoes', 'auditoria', 'presencas'];
-export const noDelete: AdminResource[] = [...noEdit, 'eventos', 'hope-fit', 'administradores'];
+export const noDelete: AdminResource[] = [...noEdit, 'administradores'];
 export function initialValues(resource: Editable, item?: Item) {
   const draft: Record<string, unknown> = {};
   for (const field of fields[resource]) {

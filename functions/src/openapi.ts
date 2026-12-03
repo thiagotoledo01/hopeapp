@@ -48,7 +48,10 @@ paths['/admin/perguntas/{id}/respostas/{answerId}']={put:endpoint('Publica ou re
 for(const [name,schema] of [...Object.entries(schemas),['hope-fit',schemas.eventos] as const,['respostas',schemas.perguntas] as const]){
   const filters=['eventos','hope-fit','galeria','pocket','avisos'].includes(name)?dateQuery:listQuery;
   paths[`/admin/${name}`]={get:endpoint(`Lista privada: ${name}`,secured,undefined,filters),...(!['perguntas','respostas','sugestoes'].includes(name)?{post:endpoint(`Cria: ${name}`,secured,schema)}:{})};
-  if(name!=='notificacoes') paths[`/admin/${name}/{id}`]={put:endpoint(`Atualiza: ${name}`,secured,schema,id),...(!['eventos','hope-fit'].includes(name)?{delete:endpoint(`Exclui: ${name}`,secured,undefined,id)}:{})};
+  if(name!=='notificacoes') paths[`/admin/${name}/{id}`]={
+    put:endpoint(`Atualiza: ${name}`,secured,schema,id),
+    delete:endpoint(['eventos','hope-fit'].includes(name)?`Exclui do painel: ${name} (somente superadministrador; mantém registro interno)`:`Exclui: ${name}`,secured,undefined,id),
+  };
   if(!['termos','sugestoes'].includes(name)){
     if(name!=='liturgia') paths[`/${name}`]={get:endpoint(`Lista pública: ${name}`,pub,undefined,filters),...(name==='perguntas'?{post:endpoint('Envia pergunta sem cadastro',pub,submission)}:{})};
     paths[`/${name}/{id}`]={get:endpoint(`Detalhe público: ${name}`,pub,undefined,id)};

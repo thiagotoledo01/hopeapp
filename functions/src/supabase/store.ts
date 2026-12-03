@@ -67,6 +67,7 @@ const sqlFields:Record<string,string> = {
   publicadoEm:"(body ->> 'publicadoEm') collate \"C\"",
   criadoEm:"(body ->> 'criadoEm') collate \"C\"",
   administradorId:"(body ->> 'administradorId') collate \"C\"",
+  eventoCodigo:"(body ->> 'eventoCodigo') collate \"C\"",
   inscricaoId:"(body ->> 'inscricaoId') collate \"C\"",
 };
 type Direction = 'asc'|'desc';

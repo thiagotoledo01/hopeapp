@@ -44,6 +44,9 @@ export function noticeExpiryDay(value:unknown, zone='America/Sao_Paulo'){
   const end=Date.parse(value);
   return Number.isFinite(end)?new Intl.DateTimeFormat('sv-SE',{timeZone:zone}).format(end-1):'';
 }
+export function eventCanBeRemoved(status:unknown,inicioEm:unknown,now=Date.now()){
+  return status==='rascunho'||(typeof inicioEm==='string'&&Date.parse(inicioEm)<=now);
+}
 export const schemas = {
   avisos:announcement,
   eventos:event,
