@@ -81,7 +81,7 @@ h2 { font-size: 1.07rem; font-weight: 760; letter-spacing: -.02em; }
 .brand strong { font-size: 1.1rem; font-weight: 780; letter-spacing: -.035em; }
 .brand small { font-size: .68rem; opacity: .74; line-height: 1.15; }
 .brand-mark { width: 48px; height: 48px; display: grid; place-items: center; position: relative; overflow: hidden; border-radius: 12px; background: #000; border: 1px solid #ffffff19; flex: 0 0 auto; }
-.brand-mark img { width: 150%; max-width: none; position: absolute; }
+.brand-mark img { width: 100%; height: 100%; object-fit: cover; }
 .sidebar-nav { min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #403853 transparent; }
 .sidebar-nav nav + nav { margin-top: 15px; }
 .nav-label { font-size: 9px; font-weight: 780; color: #c2b6d3; letter-spacing: .13em; padding: 4px 10px 5px; }
@@ -132,7 +132,7 @@ h2 { font-size: 1.07rem; font-weight: 760; letter-spacing: -.02em; }
 .eyebrow { display: inline-flex; align-items: center; gap: 6px; font-size: 10px; font-weight: 780; letter-spacing: .11em; }
 .hero .eyebrow { color: #6a3786; }
 .hero-logo { order: -1; position: relative; width: clamp(68px, 9vw, 118px); aspect-ratio: 1 / 1; flex: 0 0 auto; isolation: isolate; overflow: hidden; border-radius: 23px; background: #000; box-shadow: 0 9px 29px #25172e36; }
-.hero-logo img { position: absolute; width: 155%; max-width: none; left: 50%; top: 50%; transform: translate(-50%, -50%); }
+.hero-logo img { width: 100%; height: 100%; object-fit: cover; }
 [data-theme="dark"] .hero { background: linear-gradient(104deg,#39264e,#392947 55%,#79555d); border-color: #604a6b; color: #fff7fd; }
 [data-theme="dark"] .hero p, [data-theme="dark"] .hero .eyebrow { color: #efddf2; }
 [data-theme="dark"] .hero-art { opacity: .6; }
@@ -178,6 +178,7 @@ h2 { font-size: 1.07rem; font-weight: 760; letter-spacing: -.02em; }
 .select-filter { display: flex; align-items: center; gap: 6px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface); padding: 0 7px 0 10px; color: var(--muted); }
 .select-filter select { border: none; min-height: 37px; color: var(--ink); background: transparent; font-weight: 570; }
 .table-wrap { max-width: 100%; overflow: auto; }
+.mobile-record-list, .mobile-quick { display: none; }
 table { width: 100%; border-collapse: collapse; text-align: left; }
 th { background: var(--hover); color: var(--muted); font-size: 11px; font-weight: 760; white-space: nowrap; }
 th, td { padding: 9px 12px; vertical-align: middle; border-bottom: 1px solid var(--border); }
@@ -245,6 +246,15 @@ input[type="checkbox"] { accent-color: var(--primary); width: 16px; height: 16px
 .password-field .icon-button { position: absolute; bottom: 3px; right: 2px; height: 34px; border-color: transparent; background: transparent; }
 .login-link { justify-self: center; }
 .mobile-brand { display: none; }
+.admin-install { margin-top: 16px; border: 1px solid var(--border); border-radius: 10px; }
+.admin-install summary { list-style: none; display: flex; align-items: center; gap: 8px; padding: 8px 12px; min-height: 44px; color: var(--primary); font-weight: 700; cursor: pointer; }
+.admin-install summary::-webkit-details-marker { display: none; }
+.admin-install summary > span { flex: 1; }
+.admin-install[open] .install-chevron { transform: rotate(180deg); }
+.admin-install-steps { padding: 0 12px 12px; display: grid; gap: 8px; color: var(--muted); font-size: 13px; }
+.sidebar .admin-install { border-color: #ffffff24; margin-bottom: 9px; }
+.sidebar .admin-install summary { color: #e6d2fb; }
+.sidebar .admin-install-steps { color: #d2c8de; }
 
 @media (max-width: 1040px) { .shell { grid-template-columns: 200px minmax(0, 1fr); } }
 @media (max-width: 880px) {
@@ -253,6 +263,22 @@ input[type="checkbox"] { accent-color: var(--primary); width: 16px; height: 16px
   .sidebar.is-open { transform: translateX(0); visibility: visible; }
   .mobile-overlay { display: block; position: fixed; z-index: 3; inset: 0; background: #10071988; }
   .menu-button { display: inline-flex; }
+  .sidebar nav a { min-height: 44px; }
+  .responsive-table { display: none; }
+  .mobile-quick { display: flex; flex-wrap: wrap; gap: 7px; }
+  .mobile-quick > a { flex: 1 1 auto; min-height: 44px; }
+  .mobile-record-list { display: grid; padding: 11px; gap: 10px; background: var(--bg); list-style: none; }
+  .mobile-record { min-width: 0; display: grid; gap: 10px; border: 1px solid var(--border); background: var(--surface); border-radius: 11px; padding: 12px; }
+  .mobile-record-title { display: flex; align-items: center; gap: 8px; overflow-wrap: anywhere; }
+  .mobile-record-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 10px; align-items: start; }
+  .mobile-record-fields dt { color: var(--muted); font-size: 11px; font-weight: 700; }
+  .mobile-record-fields dd { font-size: 13px; overflow-wrap: anywhere; }
+  .mobile-record-fields > div:has(.event-code) { grid-column: 1 / -1; }
+  .mobile-record .event-code .icon-button { width: 44px; height: 44px; }
+  .mobile-record-actions { border-top: 1px solid var(--border); padding-top: 8px; }
+  .mobile-record-actions:empty { display: none; }
+  .mobile-record-actions .button { min-height: 44px; flex: 1; }
+  .attendance-editor h2 { scroll-margin-top: 12px; }
 }
 @media (max-width: 625px) {
   .dashboard-grid, .form-grid { grid-template-columns: 1fr; }
@@ -264,8 +290,18 @@ input[type="checkbox"] { accent-color: var(--primary); width: 16px; height: 16px
   .hero-art { opacity: .55; }
   .hero-logo { border-radius: 14px; }
   .breadcrumb { display: none; }
-  .global-search { width: clamp(115px, 47vw, 265px); }
+  .topbar { padding-inline: 12px; gap: 8px; }
+  .topbar .icon-button, .pagination .icon-button { width: 44px; height: 44px; }
+  .global-search { width: clamp(95px, 39vw, 240px); height: 44px; }
   .page-heading { flex-wrap: wrap; align-items: flex-start; }
+  .button { min-height: 44px; }
+  .filter-search, .select-filter, .select-filter select { min-height: 44px; }
+  .filter-search { flex-basis: 100%; }
+  .select-filter { max-width: 100%; }
+  .select-filter select { min-width: 0; }
+  .form-grid input:not([type="checkbox"]), .form-grid select, .form-grid textarea, .login input, .filter-search input, .global-search input, .select-filter select { font-size: 16px; }
+  .form-grid input:not([type="checkbox"]), .form-grid select, .login input { min-height: 44px; }
+  .form-grid .check-line { min-height: 44px; }
   .login { display: block; }
   .login-aside { display: none; }
   .login-main { min-height: 100dvh; }

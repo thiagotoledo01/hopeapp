@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode, type Ref } from 'react';
 import { ArrowLeft, ChevronLeft, ChevronRight, ClipboardList, Copy, Eye, Filter, Pencil, Plus, Search, Send, Trash2, X } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import { api, errorMessage, list, supabaseMode, type Page, type RecordItem } from './api';
@@ -9,9 +9,10 @@ const displayNames: Record<string, string> = { nao_lida: 'Não lida', em_analise
 const valueName = (value: unknown) => displayNames[String(value)] ?? nice(value);
 const dateKeys = ['data', 'criadoEm', 'atualizadoEm', 'publicadoEm', 'expiraEm'];
 const noStatus = ['administradores', 'auditoria', 'termos', 'notificacoes'];
+const createLabels: Partial<Record<ResourceKey, string>> = { notificacoes: 'Enviar notificação', administradores: 'Novo administrador', avisos: 'Novo aviso', eventos: 'Novo evento' };
 
-export function Heading({ title, description, actions }: { title: string; description: string; actions?: ReactNode }) {
-  return <div className="page-heading"><div><h1>{title}</h1><p>{description}</p></div>{actions}</div>;
+export function Heading({ title, description, actions, headingRef }: { title: string; description: string; actions?: ReactNode; headingRef?: Ref<HTMLHeadingElement> }) {
+  return <div className="page-heading"><div><h1 ref={headingRef} tabIndex={headingRef ? -1 : undefined}>{title}</h1><p>{description}</p></div>{actions}</div>;
 }
 
 export function Badge({ value }: { value: unknown }) {
@@ -35,6 +36,16 @@ function cell(row: RecordItem, key: string) {
   if (['status', 'nivel'].includes(key)) return <Badge value={row[key]} />;
   if (dateKeys.includes(key)) return dateLabel(row[key], String(row[key] ?? '').includes('T'));
   return key === 'role' || key === 'destino' ? valueName(row[key]) : text(row[key]);
+}
+
+function MobileRecord({ title, icon, fields, children }: { title: string; icon?: ReactNode; fields: [string, ReactNode][]; children?: ReactNode }) {
+  return <li className="mobile-record">
+    <div className="mobile-record-title">{icon && <span className="list-icon" aria-hidden="true">{icon}</span>}<h2>{title}</h2></div>
+    {!!fields.length && <dl className="mobile-record-fields">{fields.map(([label, value]) =>
+      <div key={label}><dt>{label}</dt><dd>{value}</dd></div>,
+    )}</dl>}
+    {children && <div className="button-row mobile-record-actions">{children}</div>}
+  </li>;
 }
 
 function Summary({ row, omit = [] }: { row: RecordItem; omit?: string[] }) {
@@ -133,6 +144,8 @@ function Editor({ resource, row, profile, onBack, onSaved }: { resource: Resourc
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  useEffect(() => { headingRef.current?.focus(); }, []);
   const isEvent = resource === 'eventos' || resource === 'hope-fit';
   const fields = setup.fields.filter((field) => (field.key !== 'atividade' || resource === 'hope-fit' || values.categoria === 'Hope Fit')&&(resource!=='administradores'||supabaseMode||field.key!=='email')).map((field) =>
     field.key === 'atividade' ? { ...field, required: true }
@@ -161,6 +174,7 @@ function Editor({ resource, row, profile, onBack, onSaved }: { resource: Resourc
   const path = resource === 'administradores' ? '/administradores' : `/admin/${resource}`;
   const endpoint = row ? `${path}/${encodeURIComponent(idOf(row))}` : path;
   const canDelete = row && !viewOnly && !isEvent && (resource !== 'administradores'||supabaseMode) && resource !== 'notificacoes';
+  const submitLabel = resource === 'notificacoes' ? 'Enviar agora' : row ? 'Salvar alterações' : resource === 'administradores' ? 'Criar administrador' : isEvent ? 'Criar evento' : resource === 'avisos' ? (values.status === 'publicado' ? 'Publicar aviso' : 'Salvar aviso') : 'Criar registro';
 
   async function submit(event: FormEvent) {
     event.preventDefault(); setError(''); setIssues({});
@@ -196,7 +210,7 @@ function Editor({ resource, row, profile, onBack, onSaved }: { resource: Resourc
   }
   return <>
     <button type="button" className="text-button back-link" onClick={onBack}><ArrowLeft size={17} /> Voltar para {setup.title}</button>
-    <Heading title={viewOnly ? setup.singular : resource === 'notificacoes' ? 'Enviar notificação' : row ? `Editar ${setup.singular.toLocaleLowerCase('pt-BR')}` : `Criar ${setup.singular.toLocaleLowerCase('pt-BR')}`} description={row ? rowTitle(row) : setup.description} />
+    <Heading headingRef={headingRef} title={viewOnly ? setup.singular : resource === 'notificacoes' ? 'Enviar notificação' : row ? `Editar ${setup.singular.toLocaleLowerCase('pt-BR')}` : `Criar ${setup.singular.toLocaleLowerCase('pt-BR')}`} description={row ? rowTitle(row) : setup.description} />
     <section className="panel editor">
       {viewOnly ? <>{protectedAdmin && <p className="notice">{row?.inicial ? 'A conta inicial é protegida e não pode ser alterada pelo painel.' : 'Você não pode alterar as permissões da sua própria conta.'}</p>}<Summary row={row ?? {}} /></> : <form onSubmit={submit}>
         {setup.inbox && row && <div className="inbox-message"><strong>Mensagem recebida</strong><p>{text(row.texto ?? row.descricao ?? row.pergunta)}</p>{row.categoria != null && <Badge value={row.categoria} />}</div>}
@@ -212,7 +226,7 @@ function Editor({ resource, row, profile, onBack, onSaved }: { resource: Resourc
         {error && <p className="notice danger" role="alert">{error} {issues['']}</p>}
         {confirmDelete && <div className="notice danger"><p>{resource==='administradores'?'Excluir esta conta e retirar o acesso ao painel? O histórico dos eventos será preservado.':'Excluir este registro permanentemente?'}</p><div className="button-row"><button type="button" className="button" disabled={busy} onClick={() => setConfirmDelete(false)}>Cancelar exclusão</button><button type="button" className="button destructive" onClick={() => void remove()} disabled={busy}>Confirmar exclusão</button></div></div>}
         <div className="editor-actions">{canDelete && !confirmDelete && <button type="button" className="button ghost-danger" onClick={() => setConfirmDelete(true)} disabled={busy}><Trash2 size={16} /> Excluir</button>}
-          <div className="button-row"><button className="button" type="button" onClick={onBack}>Cancelar</button><button className="button primary" disabled={busy || confirmDelete || row?.exclusaoPendente===true}>{resource === 'notificacoes' && <Send size={16} />}{busy ? 'Aguarde…' : resource === 'notificacoes' ? 'Enviar agora' : row ? 'Salvar alterações' : resource==='administradores'?'Criar administrador':'Criar registro'}</button></div>
+          <div className="button-row"><button className="button" type="button" onClick={onBack}>Cancelar</button><button type="submit" className="button primary" disabled={busy || confirmDelete || row?.exclusaoPendente === true}>{resource === 'notificacoes' && <Send size={16} />}{busy ? 'Aguarde…' : submitLabel}</button></div>
         </div>
       </form>}
     </section>
@@ -282,10 +296,16 @@ export function ResourcePage({ resource, profile }: { resource: ResourceKey; pro
   const columns = setup.columns ?? (categoryOptions ? ['categoria', 'status', 'criadoEm'] : ['status', 'criadoEm']);
   const normalize = (value: string) => value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
   const rows = (state.page?.items ?? []).filter((row) => !clientSearch || !q || normalize(`${rowTitle(row)} ${row.email ?? ''} ${row.acao ?? ''} ${valueName(row.acao)} ${row.recurso ?? ''} ${row.nivel ?? ''}`).includes(normalize(q)));
+  const readOnly = (row: RecordItem) => setup.readOnly || resource === 'notificacoes' || (resource === 'administradores' && (row.inicial === true || idOf(row) === profile.uid)) || (resource === 'eventos' && row.categoria === 'Hope Fit' && !canAccess(profile, 'hope-fit'));
+  const action = (row: RecordItem, mobile = false) => {
+    const label = readOnly(row) ? 'Ver detalhes' : 'Editar';
+    return <button type="button" className={mobile ? 'button' : 'icon-button'} title={label} aria-label={`${label}: ${rowTitle(row)}`} onClick={() => { setMessage(''); setSelected(row); }}>{readOnly(row) ? <Eye size={17} /> : <Pencil size={16} />}{mobile && label}</button>;
+  };
   function close() { setSelected(undefined); setParams({}, { replace: true }); }
   if (selected || creating) return <Editor key={selected ? idOf(selected) : 'novo'} resource={resource} row={selected} profile={profile} onBack={close} onSaved={(value) => { close(); setMessage(value); state.refresh(); }} />;
+  const createLabel = createLabels[resource] ?? 'Criar registro';
   return <>
-    <Heading title={setup.title} description={setup.description} actions={canCreate && <button className="button primary" onClick={() => { setMessage(''); setParams({ novo: '1' }); }}>{resource === 'notificacoes' ? <Send size={17} /> : <Plus size={18} />}{resource === 'notificacoes' ? 'Enviar notificação' : resource==='administradores'?'Novo administrador':'Criar registro'}</button>} />
+    <Heading title={setup.title} description={setup.description} actions={canCreate && <button className="button primary" onClick={() => { setMessage(''); setParams({ novo: '1' }); }}>{resource === 'notificacoes' ? <Send size={17} /> : <Plus size={18} />}{createLabel}</button>} />
     {message && <p className="notice success" role="status">{message}</p>}
     <section className="panel">
       <SearchForm query={query} setQuery={setQuery} onSearch={(value) => { state.reset(); setQ(value); }} placeholder={`Buscar em ${setup.title}…`}>
@@ -293,13 +313,14 @@ export function ResourcePage({ resource, profile }: { resource: ResourceKey; pro
         {!!statusOptions.length && <label className="select-filter"><Filter size={15} /><select aria-label="Filtrar por status" value={status} onChange={(event) => { state.reset(); setStatus(event.target.value); }}><option value="">Todos os status</option>{statusOptions.map((item) => <option key={item} value={item}>{valueName(item)}</option>)}</select></label>}
       </SearchForm>
       <ListState state={state} count={rows.length} />
-      {!state.loading && !state.error && !!rows.length && <div className="table-wrap"><table>
+      {!state.loading && !state.error && !!rows.length && <><div className="table-wrap responsive-table"><table>
         <thead><tr><th>{setup.inbox ? 'Mensagem' : resource === 'administradores' ? 'Nome' : setup.singular}</th>{columns.map((key) => <th key={key}>{labels[key] ?? key}</th>)}<th className="actions-column">Ações</th></tr></thead>
-        <tbody>{rows.map((row, index) => {
-          const readOnly = setup.readOnly || resource === 'notificacoes' || (resource === 'administradores' && (row.inicial === true || idOf(row) === profile.uid)) || (resource === 'eventos' && row.categoria === 'Hope Fit' && !canAccess(profile, 'hope-fit'));
-          return <tr key={idOf(row) || index}><td className="row-title"><span className="list-icon"><setup.icon size={16} /></span><span>{rowTitle(row)}</span></td>{columns.map((key) => <td key={key}>{cell(row, key)}</td>)}<td className="actions-column"><button type="button" className="icon-button" title={readOnly ? 'Ver detalhes' : 'Editar'} aria-label={`${readOnly ? 'Ver detalhes:' : 'Editar:'} ${rowTitle(row)}`} onClick={() => { setMessage(''); setSelected(row); }}>{readOnly ? <Eye size={17} /> : <Pencil size={16} />}</button></td></tr>;
-        })}</tbody>
-      </table></div>}
+        <tbody>{rows.map((row, index) => <tr key={idOf(row) || index}><td className="row-title"><span className="list-icon"><setup.icon size={16} /></span><span>{rowTitle(row)}</span></td>{columns.map((key) => <td key={key}>{cell(row, key)}</td>)}<td className="actions-column">{action(row)}</td></tr>)}</tbody>
+      </table></div>
+      <ul className="mobile-record-list" role="list" aria-label={setup.title}>
+        {rows.map((row, index) => <MobileRecord key={idOf(row) || index} title={rowTitle(row)} icon={<setup.icon size={16} />}
+          fields={columns.filter((key) => row[key] != null && row[key] !== '').map((key) => [labels[key] ?? key, cell(row, key)])}>{action(row, true)}</MobileRecord>)}
+      </ul></>}
       {!state.error && <Pagination state={state} count={rows.length} />}
     </section>
     {clientSearch && resource !== 'administradores' && q && <p className="filter-hint">A busca é aplicada aos registros de cada página.</p>}
@@ -318,11 +339,16 @@ export function Attendance({ profile }: { profile: RecordItem }) {
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const [operationId, setOperationId] = useState<string>();
+  const [focusRequest, setFocusRequest] = useState(0);
+  const editorHeading = useRef<HTMLHeadingElement>(null);
   const state = useList('presencas', q, status);
+  useEffect(() => {
+    if (focusRequest) editorHeading.current?.focus();
+  }, [focusRequest]);
   function start(next: 'manual' | 'ajuste', row?: RecordItem) {
     setFields({ codigo: row?.codigo ?? row?.id ?? '', quantidadeConfirmados: row?.quantidadeConfirmados, motivo: '' });
     setOperationId(globalThis.crypto?.randomUUID?.());
-    setError(''); setMessage(''); setMode(next);
+    setError(''); setMessage(''); setMode(next); setFocusRequest((value) => value + 1);
   }
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -337,10 +363,14 @@ export function Attendance({ profile }: { profile: RecordItem }) {
     finally { setBusy(false); }
   }
   const rows = state.page?.items ?? [];
+  const rowActions = (row: RecordItem) => row.administradorId === profile.uid ? <>
+    <button type="button" className="button" disabled={busy || row.confirmacaoHabilitada === false} aria-label={`Registrar presença: ${rowTitle(row)}`} onClick={() => start('manual', row)}>Registrar</button>
+    <button type="button" className="button" disabled={busy} aria-label={`Ajustar confirmações: ${rowTitle(row)}`} onClick={() => start('ajuste', row)}>Ajustar</button>
+  </> : null;
   return <>
     <Heading {...attendance} actions={<div className="button-row"><button className="button" disabled={busy} onClick={() => start('ajuste')}>Ajustar contador</button><button className="button primary" disabled={busy} onClick={() => start('manual')}><Plus size={18} /> Registrar presença</button></div>} />
     {message && <p className="notice success" role="status">{message}</p>}
-    {mode && <section className="panel editor attendance-editor"><h2>{mode === 'manual' ? 'Registrar presença manual' : 'Ajustar confirmações'}</h2>
+    {mode && <section className="panel editor attendance-editor"><h2 ref={editorHeading} tabIndex={-1}>{mode === 'manual' ? 'Registrar presença manual' : 'Ajustar confirmações'}</h2>
       <form onSubmit={submit}><p className="notice">{mode === 'manual' ? 'Cole somente a referência temporária recebida pelo WhatsApp. A confirmação ficará vinculada à sessão original.' : 'Informe o novo total do evento, não a diferença. Essa ação não confirma sessões individuais.'}</p><fieldset disabled={busy} className="form-grid editor-fields">
         <label>Código do evento<input required pattern="HOPE-[0-9]{4}-[0-9]{4,}" placeholder="HOPE-2026-0001" value={String(fields.codigo ?? '')} onChange={(event) => setFields({ ...fields, codigo: event.target.value.toUpperCase() })} /></label>
         {mode === 'manual' ? <label>Referência do WhatsApp<input required autoComplete="off" spellCheck={false} pattern={'[A-Za-z0-9_\\-]{32}'} maxLength={32} value={String(fields.referencia ?? '')} onChange={(event) => setFields({ ...fields, referencia: event.target.value.trim() })} /></label> : <>
@@ -354,9 +384,19 @@ export function Attendance({ profile }: { profile: RecordItem }) {
         <label className="select-filter"><Filter size={15} /><select aria-label="Filtrar por status" value={status} onChange={(event) => { state.reset(); setStatus(event.target.value); }}><option value="">Todos os status</option>{config('eventos').statusOptions?.map((item) => <option key={item} value={item}>{valueName(item)}</option>)}</select></label>
       </SearchForm>
       <ListState state={state} count={rows.length} />
-      {!state.loading && !state.error && !!rows.length && <div className="table-wrap"><table><thead><tr><th>Evento</th><th>Código</th><th>Data</th><th>Confirmados</th><th>Limite</th><th>Status</th><th>Ações</th></tr></thead><tbody>
-        {rows.map((row, index) => <tr key={idOf(row) || index}><td className="row-title">{rowTitle(row)}</td><td><Code code={String(row.codigo ?? idOf(row))} /></td><td>{cell(row, 'data')}</td><td>{text(row.quantidadeConfirmados)}</td><td>{cell(row, 'limiteParticipantes')}</td><td>{cell(row, 'status')}</td><td><div className="button-row">{row.administradorId === profile.uid ? <><button className="button" disabled={busy || row.confirmacaoHabilitada === false} onClick={() => start('manual', row)}>Registrar</button><button className="button" disabled={busy} onClick={() => start('ajuste', row)}>Ajustar</button></> : '—'}</div></td></tr>)}
-      </tbody></table></div>}
+      {!state.loading && !state.error && !!rows.length && <><div className="table-wrap responsive-table"><table><thead><tr><th>Evento</th><th>Código</th><th>Data</th><th>Confirmados</th><th>Limite</th><th>Status</th><th>Ações</th></tr></thead><tbody>
+        {rows.map((row, index) => <tr key={idOf(row) || index}><td className="row-title">{rowTitle(row)}</td><td><Code code={String(row.codigo ?? idOf(row))} /></td><td>{cell(row, 'data')}</td><td>{text(row.quantidadeConfirmados)}</td><td>{cell(row, 'limiteParticipantes')}</td><td>{cell(row, 'status')}</td><td><div className="button-row">{rowActions(row) ?? '—'}</div></td></tr>)}
+      </tbody></table></div>
+      <ul className="mobile-record-list" role="list" aria-label="Eventos com confirmação de presença">
+        {rows.map((row, index) => <MobileRecord key={idOf(row) || index} title={rowTitle(row)}
+          fields={[
+            ['Confirmados', <strong>{text(row.quantidadeConfirmados)}</strong>],
+            ['Limite', cell(row, 'limiteParticipantes')],
+            ['Data', cell(row, 'data')],
+            ['Status', cell(row, 'status')],
+            ['Código', <Code code={String(row.codigo ?? idOf(row))} />],
+          ]}>{rowActions(row)}</MobileRecord>)}
+      </ul></>}
       {!state.error && <Pagination state={state} count={rows.length} />}
     </section>
   </>;

@@ -46,7 +46,7 @@ function Banner() {
       <h2>Bem-vindo ao<br />Painel Administrativo</h2>
       <p>Gerencie conteúdos, organize eventos e acompanhe as atividades da nossa comunidade.</p>
     </div>
-    <div className="hero-logo"><img src="/logo-hope.png" alt="Hope" /></div>
+    <div className="hero-logo"><img src="/hope-admin-192.png" alt="" /></div>
   </section>;
 }
 
@@ -87,6 +87,11 @@ export function Dashboard({ profile }: { profile: RecordItem }) {
   const shortcuts = quick.filter(([key]) => canAccess(profile, key));
   return <div className="dashboard">
     <Heading title="Visão geral" description="Acompanhe as atividades da comunidade Hope." />
+    {(showNotices || showEvents || canAccess(profile, 'presencas')) && <nav className="mobile-quick" aria-label="Ações principais">
+      {showNotices && <Link className="button primary" to="/avisos?novo=1"><Megaphone size={16} /> Novo aviso</Link>}
+      {showEvents && <Link className="button" to="/eventos?novo=1"><CalendarDays size={16} /> Novo evento</Link>}
+      {canAccess(profile, 'presencas') && <Link className="button" to="/presencas"><Users size={16} /> Hopiou</Link>}
+    </nav>}
     <Banner />
     {!!available.length && <section className="metric-grid" aria-label="Indicadores do painel">{available.map(([key, label, Icon, color, count]) =>
       <Link className="panel metric" key={key} to={`/${key}`}><span className={`metric-icon ${color}`}><Icon size={23} /></span><span><small>{label}</small><strong aria-label={results[key]?.error ? 'Indisponível' : results[key] ? undefined : 'Carregando'} title={results[key]?.error ? 'Indisponível' : undefined}>{results[key]?.error ? '—' : results[key] ? count.toLocaleString('pt-BR') : '…'}</strong></span></Link>,

@@ -5,11 +5,12 @@ import { api, configError, errorMessage, authAvailable, finishReset, loginAdmin,
 import { attendance, canAccess, config, navGroups, navLink, overview, resources, type ResourceKey } from './resources';
 import { Attendance, ResourcePage } from './Management';
 import { Dashboard } from './Dashboard';
+import { InstallAdmin, useAdminInstall } from './InstallAdmin';
 
 function Logo({ compact = false }: { compact?: boolean }) {
   return <div className={`brand ${compact ? 'brand-compact' : ''}`}>
-    <div className="brand-mark"><img src="/logo-hope.png" alt="" /></div>
-    <div><strong>Hope App</strong><small>Painel Administrativo</small></div>
+    <div className="brand-mark"><img src="/hope-admin-192.png" alt="" /></div>
+    <div><strong>Hope Admin</strong><small>Painel Administrativo</small></div>
   </div>;
 }
 
@@ -23,7 +24,7 @@ function ThemeButton({ theme, toggle }: Theme) {
   return <button className="icon-button" type="button" onClick={toggle} aria-label={theme === 'dark' ? 'Ativar tema claro' : 'Ativar tema escuro'} title={theme === 'dark' ? 'Tema claro' : 'Tema escuro'}>{theme === 'dark' ? <Sun size={19} /> : <Moon size={19} />}</button>;
 }
 
-function Login({ theme }: { theme: Theme }) {
+function Login({ theme, install }: { theme: Theme; install: ReturnType<typeof useAdminInstall> }) {
   const [reset, setReset] = useState(false);
   const [visible, setVisible] = useState(false);
   const [email, setEmail] = useState('');
@@ -64,12 +65,13 @@ function Login({ theme }: { theme: Theme }) {
           <button className="button primary" disabled={busy || !authAvailable()}>{busy ? 'Aguarde…' : reset ? 'Enviar link de recuperação' : 'Entrar no painel'} <ArrowRight size={17} /></button>
           <button type="button" className="text-button login-link" onClick={toggleReset}>{reset && <ArrowLeft size={15} />}{reset ? 'Voltar para o login' : 'Esqueci minha senha'}</button>
         </form>
+        <InstallAdmin {...install} />
       </div>
     </section>
   </main>;
 }
 
-function Shell({ theme, user, profile, children }: { theme: Theme; user: User; profile: RecordItem; children: ReactNode }) {
+function Shell({ theme, user, profile, install, children }: { theme: Theme; user: User; profile: RecordItem; install: ReturnType<typeof useAdminInstall>; children: ReactNode }) {
   const location = useLocation();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
@@ -96,6 +98,7 @@ function Shell({ theme, user, profile, children }: { theme: Theme; user: User; p
             return <NavLink key={key} to={navLink(key)} end={key === 'inicio'} onClick={() => setOpen(false)}><entry.icon size={17} /> <span>{entry.title}</span></NavLink>;
           })}
         </nav>)}
+        <InstallAdmin {...install} />
       </div>
       <div className="account">
         {account && <div className="account-menu">{logoutError && <p role="alert">{logoutError}</p>}<button type="button" onClick={() => { setLogoutError(''); void logoutAdmin().catch((error) => setLogoutError(errorMessage(error))); }}><LogOut size={16} /> Sair da conta</button></div>}
@@ -136,6 +139,7 @@ function ManagedRoute({ profile }: { profile: RecordItem }) {
 
 export function App() {
   const theme = useTheme();
+  const install = useAdminInstall();
   const [user, setUser] = useState<User | null | undefined>(authAvailable() ? undefined : null);
   const [recovery,setRecovery]=useState(false);
   const [verified, setVerified] = useState<{ uid: string; profile?: RecordItem; error?: string }>();
@@ -150,11 +154,11 @@ export function App() {
     return () => controller.abort();
   }, [user, retry, recovery]);
   if(supabaseMode&&(recovery||location.pathname==='/recuperar')) return <ResetPassword user={user} recovery={recovery} />;
-  if (user === null) return <Login theme={theme} />;
+  if (user === null) return <Login theme={theme} install={install} />;
   if (!user || verified?.uid !== user.uid) return <div className="center-screen" role="status"><span className="spinner" /> Validando acesso ao painel…</div>;
   if (verified.error || !verified.profile) return <main className="center-screen"><Logo /><h1>Não foi possível acessar o painel</h1><p className="notice danger" role="alert">{verified.error ?? 'A API não retornou os dados de acesso.'}</p><div className="button-row"><button className="button" onClick={() => void logoutAdmin().catch(()=>{})}>Sair</button><button className="button primary" onClick={() => { setVerified(undefined); setRetry((value) => value + 1); }}>Tentar novamente</button></div></main>;
   const profile = verified.profile;
-  return <Shell theme={theme} user={user} profile={profile}><Routes><Route path="/" element={<Dashboard profile={profile} />} /><Route path="/presencas" element={canAccess(profile, 'presencas') ? <Attendance profile={profile} /> : <Forbidden />} /><Route path="/:resource" element={<ManagedRoute profile={profile} />} /><Route path="*" element={<ManagedRoute profile={profile} />} /></Routes></Shell>;
+  return <Shell theme={theme} user={user} profile={profile} install={install}><Routes><Route path="/" element={<Dashboard profile={profile} />} /><Route path="/presencas" element={canAccess(profile, 'presencas') ? <Attendance profile={profile} /> : <Forbidden />} /><Route path="/:resource" element={<ManagedRoute profile={profile} />} /><Route path="*" element={<ManagedRoute profile={profile} />} /></Routes></Shell>;
 }
 
 function ResetPassword({user,recovery}:{user:User|null|undefined;recovery:boolean}){
