@@ -35,10 +35,7 @@ export default function Credits() {
       <Copy size={22} bold>Thiago</Copy>
     </Card>
     <Card>
-      <Kicker>IMAGENS SACRAS</Kicker>
-      <Copy bold>Cristo Pantocrator do Sinai</Copy>
-      <Copy size={13} muted>Ícone do século VI, de autor desconhecido. Reprodução de Michel Bakni, Wikimedia Commons. Domínio público. Recorte e adaptação para o cartão.</Copy>
-      <Link href="https://commons.wikimedia.org/wiki/File:CHRIST_PANTOCRATOR-SINAI(6th_Century).jpg"><Copy color={theme.accent}>Ver fonte da imagem de Jesus</Copy></Link>
+      <Kicker>IMAGEM SACRA</Kicker>
       <Copy bold>Nossa Senhora Aparecida</Copy>
       <Copy size={13} muted>Foto de Jaqueline Moia, Wikimedia Commons. Recorte e adaptação para o cartão, sob a mesma licença CC BY-SA 4.0.</Copy>
       <Link href="https://commons.wikimedia.org/wiki/File:Imagem_de_Nossa_Senhora_Aparecida.png"><Copy color={theme.accent}>Ver foto original</Copy></Link>
