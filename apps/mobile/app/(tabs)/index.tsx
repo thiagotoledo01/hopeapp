@@ -3,13 +3,20 @@ import { Pressable, View } from 'react-native';
 import { dateOf, displayDate, field, titleOf, type Item } from '../../src/api';
 import { ContentRow, itemId, publicPath, rows, todayKey, useList } from '../../src/member';
 import { usePrefs } from '../../src/state';
-import { Button, Copy, Feedback, Icon, Row, Screen } from '../../src/ui';
+import { Button, Copy, Feedback, Icon, Row, Screen, type IconName } from '../../src/ui';
 import { WordCard } from '../../src/word-card';
 import { InstallHint } from '../../src/install-hint';
-import { memberTones } from '../../src/member-tones';
+import { memberTones, type MemberTone } from '../../src/member-tones';
 
-function SectionTitle({ children }: { children: string }) {
-  return <Copy bold size={19}>{children}</Copy>;
+function SectionTitle({ children, tone, icon }: { children: string; tone: MemberTone; icon: IconName }) {
+  const { theme } = usePrefs();
+  const color = memberTones[tone];
+  return <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+    <View style={{ width: 30, height: 30, borderRadius: 9, justifyContent: 'center', alignItems: 'center', backgroundColor: `${color.bright}${theme.dark ? '38' : '54'}` }}>
+      <Icon name={icon} color={color[theme.dark ? 'dark' : 'light']} size={17} />
+    </View>
+    <Copy bold size={19}>{children}</Copy>
+  </View>;
 }
 
 function NextEvent({ item }: { item: Item }) {
@@ -47,21 +54,21 @@ export default function Home() {
     <WordCard />
     <InstallHint />
     <View style={{ gap: 7 }}>
-      <SectionTitle>Próximo encontro</SectionTitle>
+      <SectionTitle icon="calendar-outline" tone="lime">Próximo encontro</SectionTitle>
       {next ? <NextEvent item={next} /> : <>
         <Feedback loading={events.isPending} error={events.error} retry={() => void events.refetch()} empty="Nenhum encontro agendado no momento." />
         {events.hasNextPage && <Button label="Buscar mais eventos" variant="secondary" busy={events.isFetchingNextPage} onPress={() => void events.fetchNextPage()} />}
       </>}
     </View>
     {(important.length > 0 || recent.length === 0) && <View style={{ gap: 7 }}>
-      <SectionTitle>{important.length ? 'Avisos importantes' : 'Avisos'}</SectionTitle>
+      <SectionTitle icon="megaphone-outline" tone="amber">{important.length ? 'Avisos importantes' : 'Avisos'}</SectionTitle>
       <Feedback loading={notices.isPending} error={notices.error} retry={() => void notices.refetch()} empty={!items.length ? 'Ainda não há avisos.' : undefined} />
       {important.map((item) => <ContentRow resource="avisos" key={item.id} item={item} />)}
     </View>}
     {!!recent.length && <View style={{ gap: 7 }}>
-      <SectionTitle>Avisos recentes</SectionTitle>
+      <SectionTitle icon="chatbubble-ellipses-outline" tone="cyan">Avisos recentes</SectionTitle>
       {recent.map((item) => <ContentRow resource="avisos" key={item.id} item={item} />)}
     </View>}
-    {!!items.length && <Row title="Ver todos os avisos" icon="megaphone-outline" onPress={() => router.push(publicPath('avisos'))} />}
+    {!!items.length && <Row title="Ver todos os avisos" icon="megaphone-outline" tone={memberTones.purple.bright} onPress={() => router.push(publicPath('avisos'))} />}
   </Screen>;
 }

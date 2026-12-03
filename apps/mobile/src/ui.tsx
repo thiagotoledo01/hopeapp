@@ -42,7 +42,11 @@ export function Screen({ title, subtitle, children, back = false, admin = false,
       {!admin && !back && <Action quiet icon={theme.dark ? 'sunny-outline' : 'moon-outline'} label={theme.dark ? 'Ativar modo claro' : 'Ativar modo escuro'} disabled={!prefsReady} onPress={() => update((p) => ({ ...p, mode: p.mode === 'dark' ? 'light' : 'dark' }))} />}
       {!admin && !hideNotifications && <Action quiet icon="notifications-outline" label="Notificações" onPress={() => router.push('/conteudo/notificacoes')} />}
       {settings && <Action quiet icon="settings-outline" label="Configurações" onPress={() => router.push('/configuracoes')} />}
-    </View></View>
+    </View>
+    {!admin && !back && tone && <View aria-hidden style={{ flexDirection: 'row', gap: 2, width: '100%', maxWidth: 680, alignSelf: 'center', paddingHorizontal: 16, marginBottom: 3 }}>
+      {Object.entries(memberTones).map(([name, color]) => <View key={name} style={{ flex: 1, height: 2, borderRadius: 2, opacity: name === tone ? 1 : 0.6, backgroundColor: color.bright }} />)}
+    </View>}
+    </View>
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
       {title && <View style={{ gap: 2 }}>
         {tone && <View aria-hidden style={{ width: 30, height: 4, borderRadius: 2, marginBottom: 3, backgroundColor: memberTones[tone].bright }} />}
