@@ -6,6 +6,7 @@ import { Button, Card, Chips, Copy, Kicker, Row, Screen } from '../src/ui';
 import { privacy } from '../src/privacy';
 import { useNotificationSettings } from '../src/use-notification-settings';
 import { memberTones } from '../src/member-tones';
+import { APP_VERSION } from '../src/releases';
 
 const modes = { Claro: 'light', Escuro: 'dark' } as const;
 export default function Settings() {
@@ -25,7 +26,8 @@ export default function Settings() {
     <Row title="Privacidade" icon="shield-checkmark-outline" onPress={() => setInfo(info === 'privacy' ? '' : 'privacy')} />
     {info === 'privacy' && <Card><Copy bold size={18}>Política de privacidade — Hope App</Copy>{privacy.map((paragraph) => <Copy key={paragraph}>{paragraph}</Copy>)}</Card>}
     <Row title="Créditos do app" subtitle="Programação e ideias" icon="people-outline" tone={memberTones.amber.bright} onPress={() => router.push('/creditos')} />
-    <Row title="Sobre o Hope App" subtitle="Versão 1.0.0" icon="information-circle-outline" onPress={() => setInfo(info === 'about' ? '' : 'about')} />
+    <Row title="Novidades do app" subtitle="Histórico de versões" icon="sparkles-outline" onPress={() => router.push('/novidades')} />
+    <Row title="Sobre o Hope App" subtitle={`Versão ${APP_VERSION}`} icon="information-circle-outline" onPress={() => setInfo(info === 'about' ? '' : 'about')} />
     {info === 'about' && <Card><Copy>Uma casa digital para o grupo católico Hope: oração, encontros e serviço à comunidade.</Copy></Card>}
   </Screen>;
 }

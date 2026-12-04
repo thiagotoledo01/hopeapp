@@ -1,4 +1,4 @@
-import { eventCanBeRemoved, permissions } from '@hope/shared';
+import { eventCanBeRemoved, fitCategories, permissions } from '@hope/shared';
 import { useInfiniteQuery, useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Redirect } from 'expo-router';
 import { router } from './navigation';
@@ -117,15 +117,18 @@ function Manager({ resource, create }: { resource: Exclude<AdminResource, 'prese
   const [notice, setNotice] = useState('');
   const [input, setInput] = useState('');
   const [search, setSearch] = useState('');
+  const [activity, setActivity] = useState('Todas');
+  const activityFilter = resource === 'hope-fit' && activity !== 'Todas' ? activity : '';
   const [title, icon] = adminResources[resource];
   const endpoint = resource === 'administradores' ? '/administradores' : `/admin/${resource}`;
   const client = useQueryClient();
   const list = useInfiniteQuery({
-    queryKey: ['admin', resource, admin?.uid, search], initialPageParam: '',
+    queryKey: ['admin', resource, admin?.uid, search, activityFilter], initialPageParam: '',
     queryFn: async ({ pageParam, signal }) => {
       const params = new URLSearchParams();
       if (pageParam) params.set('cursor', pageParam);
       if (search) params.set('q', search);
+      if (activityFilter) params.set('atividade', activityFilter);
       return asPage(await api<Page>(`${endpoint}?${params}`, { token: await token(), signal }));
     },
     getNextPageParam: (last) => last.nextCursor || undefined,
@@ -146,11 +149,12 @@ function Manager({ resource, create }: { resource: Exclude<AdminResource, 'prese
     {resource !== 'administradores' && resource !== 'auditoria' && <Card>
       <Input label="Buscar conteúdo" value={input} onChangeText={setInput} onSubmitEditing={() => setSearch(input.trim())} maxLength={80} returnKeyType="search" />
       <Button label="Buscar" variant="secondary" onPress={() => setSearch(input.trim())} />
+      {resource === 'hope-fit' && <><Copy bold size={13}>Filtrar por atividade</Copy><Chips values={['Todas', ...fitCategories]} current={activity} select={setActivity} /></>}
     </Card>}
     {resource === 'administradores' && <Copy muted>As contas são provisionadas fora do aplicativo. Aqui você pode alterar o acesso das contas existentes.</Copy>}
     <Feedback loading={list.isPending} error={list.error} retry={() => void list.refetch()} empty={!items.length ? 'Nenhum item encontrado.' : undefined} />
     {items.map((item) => <View key={item.id} style={{ gap: 7 }}>
-      <Row title={labelOf(item)} icon={icon} subtitle={field(item, 'status', 'role', 'codigo', 'descricao', 'email')} onPress={() => noEdit.includes(resource) ? setPreview(preview?.id === item.id ? undefined : item) : setEditor(item)} />
+      <Row title={labelOf(item)} icon={icon} subtitle={[(resource === 'hope-fit' ? field(item, 'atividade') : ''), field(item, 'status', 'role', 'codigo', 'descricao', 'email')].filter(Boolean).join(' · ')} onPress={() => noEdit.includes(resource) ? setPreview(preview?.id === item.id ? undefined : item) : setEditor(item)} />
       {preview?.id === item.id && <Card><Copy>{field(item, 'descricao', 'texto', 'data', 'criadoEm')}</Copy>{resource === 'auditoria' && <Copy muted>ID: {item.id}</Copy>}</Card>}
     </View>)}
     {list.hasNextPage && <Button variant="secondary" label="Carregar mais" busy={list.isFetchingNextPage} onPress={() => void list.fetchNextPage()} />}

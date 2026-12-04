@@ -306,7 +306,7 @@ function Editor({ resource, row, profile, onBack, onSaved }: { resource: Resourc
   </>;
 }
 
-function useList(resource: string, q: string, status: string, category = '') {
+function useList(resource: string, q: string, status: string, category = '', activity = '') {
   const [cursors, setCursors] = useState<(string | undefined)[]>([undefined]);
   const [page, setPage] = useState<Page>();
   const [loading, setLoading] = useState(true);
@@ -316,12 +316,12 @@ function useList(resource: string, q: string, status: string, category = '') {
   useEffect(() => {
     const controller = new AbortController();
     setLoading(true); setError('');
-    list(resource, controller.signal, { q, status, cursor, limit: 20, categoria: category })
+    list(resource, controller.signal, { q, status, cursor, limit: 20, categoria: category, atividade: activity })
       .then((value) => { if (!controller.signal.aborted) setPage(value); })
       .catch((reason) => { if (!controller.signal.aborted) { setPage(undefined); setError(errorMessage(reason)); } })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [resource, q, status, cursor, version, category]);
+  }, [resource, q, status, cursor, version, category, activity]);
   return {
     page, loading, error, number: cursors.length,
     reset: () => setCursors([undefined]),
@@ -357,14 +357,16 @@ export function ResourcePage({ resource, profile }: { resource: ResourceKey; pro
   const [q, setQ] = useState('');
   const [status, setStatus] = useState('');
   const [category, setCategory] = useState('');
+  const [activity, setActivity] = useState('');
   const [message, setMessage] = useState('');
   const [selected, setSelected] = useState<RecordItem>();
   const [params, setParams] = useSearchParams();
   const clientSearch = ['administradores', 'auditoria', 'termos'].includes(resource);
-  const state = useList(resource, clientSearch ? '' : q, status, category);
+  const state = useList(resource, clientSearch ? '' : q, status, category, activity);
   const canCreate = !setup.readOnly && !setup.inbox && (resource !== 'administradores'||supabaseMode);
   const creating = canCreate && params.get('novo') === '1';
   const categoryOptions = setup.categoryOptions ?? setup.fields.find(({ key }) => key === 'categoria')?.options;
+  const activityOptions = resource === 'hope-fit' ? setup.fields.find(({ key }) => key === 'atividade')?.options : undefined;
   const statusOptions = setup.statusOptions ?? (noStatus.includes(resource) ? [] : statuses);
   const columns = setup.columns ?? (categoryOptions ? ['categoria', 'status', 'criadoEm'] : ['status', 'criadoEm']);
   const rows = (state.page?.items ?? []).filter((row) => !clientSearch || !q || normalize(`${rowTitle(row)} ${row.email ?? ''} ${row.acao ?? ''} ${valueName(row.acao)} ${row.recurso ?? ''} ${row.nivel ?? ''}`).includes(normalize(q)));
@@ -382,6 +384,7 @@ export function ResourcePage({ resource, profile }: { resource: ResourceKey; pro
     <section className="panel">
       <SearchForm query={query} setQuery={setQuery} onSearch={(value) => { state.reset(); setQ(value); }} placeholder={`Buscar em ${setup.title}…`}>
         {!!categoryOptions?.length && <label className="select-filter"><Filter size={15} /><select aria-label="Filtrar por categoria" value={category} onChange={(event) => { state.reset(); setCategory(event.target.value); }}><option value="">Todas as categorias</option>{categoryOptions.map((item) => <option key={item}>{item}</option>)}</select></label>}
+        {!!activityOptions?.length && <label className="select-filter"><Filter size={15} /><select aria-label="Filtrar por atividade" value={activity} onChange={(event) => { state.reset(); setActivity(event.target.value); }}><option value="">Todas as atividades</option>{activityOptions.map((item) => <option key={item}>{item}</option>)}</select></label>}
         {!!statusOptions.length && <label className="select-filter"><Filter size={15} /><select aria-label="Filtrar por status" value={status} onChange={(event) => { state.reset(); setStatus(event.target.value); }}><option value="">Todos os status</option>{statusOptions.map((item) => <option key={item} value={item}>{valueName(item)}</option>)}</select></label>}
       </SearchForm>
       <ListState state={state} count={rows.length} />

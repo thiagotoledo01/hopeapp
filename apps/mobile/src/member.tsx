@@ -40,6 +40,7 @@ export function ContentRow({ resource, item }: { resource: PublicResource; item:
   const { prefs, update } = usePrefs();
   const [title, , icon, tone] = catalog[resource];
   const image = field(item, 'imagem', 'imagemUrl', 'capa');
+  const activity = resource === 'hope-fit' ? field(item, 'atividade') : '';
   const detail = [displayDate(field(item, 'data') || dateOf(item)), field(item, 'horario'), field(item, 'local')].filter(Boolean).join(' · ');
   const id = itemId(resource, item);
   const open = () => {
@@ -55,11 +56,11 @@ export function ContentRow({ resource, item }: { resource: PublicResource; item:
     return <Row title={titleOf(item)} subtitle={`${total} ${total === 1 ? 'resposta' : 'respostas'}`} icon={icon} tone={tone} onPress={open} />;
   }
   if (image && (['pocket', 'novenas', 'eventos', 'hope-fit'] as string[]).includes(resource)) return <Pressable accessibilityRole="button" onPress={open}>
-    <Card style={{ padding: 0, overflow: 'hidden' }}><Image source={{ uri: image }} accessibilityIgnoresInvertColors style={{ height: 150, width: '100%' }} /><View style={{ paddingHorizontal: 14, paddingBottom: 14, gap: 4 }}><Kicker>{field(item, 'categoria') || title}</Kicker><Copy size={19} bold>{titleOf(item)}</Copy><Copy size={13} muted>{detail || descriptionOf(item)}</Copy></View></Card>
+    <Card style={{ padding: 0, overflow: 'hidden' }}><Image source={{ uri: image }} accessibilityIgnoresInvertColors style={{ height: 150, width: '100%' }} /><View style={{ paddingHorizontal: 14, paddingBottom: 14, gap: 4 }}><Kicker>{activity || field(item, 'categoria') || title}</Kicker><Copy size={19} bold>{titleOf(item)}</Copy><Copy size={13} muted>{detail || descriptionOf(item)}</Copy></View></Card>
   </Pressable>;
   const feast = resource === 'novenas' && field(item, 'festa');
   const subtitle = feast ? `Próxima festa: ${displayDate(feast)}` : detail || descriptionOf(item).slice(0, 120) || field(item, 'categoria', 'status');
-  return <Row title={titleOf(item)} subtitle={resource === 'notificacoes' && !prefs.read.includes(id) ? ['Nova', subtitle].filter(Boolean).join(' · ') : subtitle} icon={icon} tone={tone} onPress={open} />;
+  return <Row title={titleOf(item)} subtitle={resource === 'notificacoes' && !prefs.read.includes(id) ? ['Nova', subtitle].filter(Boolean).join(' · ') : [activity, subtitle].filter(Boolean).join(' · ')} icon={icon} tone={tone} onPress={open} />;
 }
 export function ResourceLink({ resource }: { resource: PublicResource }) {
   const [title, subtitle, icon, tone] = catalog[resource];
@@ -78,6 +79,7 @@ export function ResourceList({ resource, embedded = false, pocketDay }: { resour
   const filters = resource === 'oracoes' ? [...prayerCategories] : resource === 'hope-fit' ? [...fitCategories] : resource === 'eventos' ? [...eventCategories] : resource === 'perguntas' ? [...questionCategories] : resource === 'avisos' ? ['Importantes', 'Fixados'] : resource === 'novenas' ? ['Minhas'] : resource === 'notificacoes' ? ['Não lidas'] : [];
   const serverFilter: Record<string, string> | undefined = resource === 'pocket' && pocketDay ? { de: pocketDay, ate: pocketDay } :
     resource === 'perguntas' ? { ...(q ? { q } : {}), ...(selected !== 'Todos' ? { categoria: selected } : {}) } :
+      resource === 'hope-fit' && selected !== 'Todos' ? { atividade: selected } :
       selected !== 'Todos' && ['oracoes', 'eventos'].includes(resource) ? { categoria: selected } : undefined;
   const list = useList(resource, serverFilter, resource !== 'sugestoes');
   const automatic = useQuery({
@@ -93,6 +95,8 @@ export function ResourceList({ resource, embedded = false, pocketDay }: { resour
     return field(item, resource === 'hope-fit' ? 'atividade' : 'categoria') === selected;
   });
   const [title, subtitle] = catalog[resource];
+  const empty = pocketDay ? 'Nenhum resumo publicado para esta data.' :
+    resource === 'hope-fit' && selected !== 'Todos' ? `Nenhuma atividade publicada em ${selected}.` : 'Nenhum conteúdo disponível nesta seleção.';
   const content = <>
     {resource === 'notificacoes' && <Row title="Configurar avisos por push" subtitle="Ative ou desative as notificações neste aparelho" icon="settings-outline" onPress={() => router.push('/configuracoes')} />}
     {(resource === 'perguntas' || resource === 'sugestoes') && <Submission resource={resource} />}
@@ -102,7 +106,7 @@ export function ResourceList({ resource, embedded = false, pocketDay }: { resour
     {resource === 'pocket' && pocketDay && <Row title="Ver todo o histórico do Hope Pocket" icon="time-outline" tone="#FFBC42" onPress={() => router.navigate('/pocket')} />}
     {!!filters.length && <Chips values={['Todos', ...filters]} current={selected} select={setSelected} />}
     {resource === 'novenas' && automatic.error && <Feedback error={automatic.error} retry={() => void automatic.refetch()} />}
-    {resource !== 'sugestoes' && <Feedback loading={list.isPending || (resource === 'novenas' && automatic.isPending)} error={list.error} retry={() => void list.refetch()} empty={!items.length ? pocketDay ? 'Nenhum resumo publicado para esta data.' : 'Nenhum conteúdo disponível nesta seleção.' : undefined} />}
+    {resource !== 'sugestoes' && <Feedback loading={list.isPending || (resource === 'novenas' && automatic.isPending)} error={list.error} retry={() => void list.refetch()} empty={!items.length ? empty : undefined} />}
     {items.map((item,index) => {
       const month=field(item,'data').slice(0,7);
       const previous=items[index-1];
@@ -169,7 +173,7 @@ export function ResourceDetail({ resource, id }: { resource: PublicResource; id:
     {item && <>
       {!event && !!image && <Image source={{ uri: image }} style={{ height: 220, borderRadius: 18 }} resizeMode="cover" />}
       {resource !== 'galeria' && <Card>
-        <Kicker>{field(item, 'categoria') || catalog[resource][0]}</Kicker>
+        <Kicker>{event ? field(item, 'atividade', 'categoria') || catalog[resource][0] : field(item, 'categoria') || catalog[resource][0]}</Kicker>
         {!!dateOf(item) && <Copy bold>{[displayDate(field(item, 'data') || dateOf(item)), field(item, 'horario'), field(item, 'local')].filter(Boolean).join(' · ')}</Copy>}
         {!event && !!descriptionOf(item) && <Copy>{descriptionOf(item)}</Copy>}
         {!!field(item, 'resposta') && <><Kicker>RESPOSTA DA EQUIPE</Kicker><Copy>{field(item, 'resposta')}</Copy></>}

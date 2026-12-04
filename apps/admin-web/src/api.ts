@@ -154,7 +154,7 @@ export async function api<T>(path: string, options: { method?: string; body?: un
   return envelope.data as T;
 }
 
-export async function list(resource: string, signal: AbortSignal, options: { cursor?: string; q?: string; status?: string; categoria?: string; limit?: number } = {}): Promise<Page> {
+export async function list(resource: string, signal: AbortSignal, options: { cursor?: string; q?: string; status?: string; categoria?: string; atividade?: string; limit?: number } = {}): Promise<Page> {
   const path = resource === 'administradores' ? '/administradores' : `/admin/${resource}`;
   const params = new URLSearchParams();
   Object.entries(options).forEach(([key, value]) => { if (value !== undefined && value !== '') params.set(key, String(value)); });

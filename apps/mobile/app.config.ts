@@ -1,4 +1,5 @@
 import type { ConfigContext, ExpoConfig } from 'expo/config';
+import { version } from './package.json';
 
 export default ({ config }: ConfigContext): ExpoConfig => {
   const isSupabase = process.env.EXPO_PUBLIC_BACKEND_PROVIDER !== 'firebase';
@@ -8,7 +9,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     ...config,
     name: 'Hope App',
     slug: 'hope-app',
-    version: '1.0.0',
+    version,
     scheme: 'hope',
     icon: './assets/hope-icon.png',
     ...(process.env.EXPO_PROJECT_ID ? {extra:{...config.extra,eas:{projectId:process.env.EXPO_PROJECT_ID}}} : {}),

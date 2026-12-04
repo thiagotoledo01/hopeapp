@@ -1,5 +1,5 @@
 import {z} from 'zod';
-import {communityAnswer,schemas,submission} from '../../packages/shared/src';
+import {communityAnswer,fitCategories,schemas,submission} from '../../packages/shared/src';
 import {editAdmin,newAdmin} from './admin';
 
 const base='./';
@@ -46,7 +46,8 @@ const id=[{name:'id',in:'path',required:true,schema:{type:'string'}}];
 paths['/perguntas/{id}/respostas']={post:endpoint('Envia resposta anônima para moderação',pub,communityAnswer,id)};
 paths['/admin/perguntas/{id}/respostas/{answerId}']={put:endpoint('Publica ou remove resposta da comunidade',secured,z.strictObject({status:z.enum(['publicado','rejeitado'])}),[...id,{name:'answerId',in:'path',required:true,schema:{type:'string'}}])};
 for(const [name,schema] of [...Object.entries(schemas),['hope-fit',schemas.eventos] as const,['respostas',schemas.perguntas] as const]){
-  const filters=['eventos','hope-fit','galeria','pocket','avisos'].includes(name)?dateQuery:listQuery;
+  const filters=name==='hope-fit'? [...dateQuery,{name:'atividade',in:'query',schema:{type:'string',enum:fitCategories}}]:
+    ['eventos','galeria','pocket','avisos'].includes(name)?dateQuery:listQuery;
   paths[`/admin/${name}`]={get:endpoint(`Lista privada: ${name}`,secured,undefined,filters),...(!['perguntas','respostas','sugestoes'].includes(name)?{post:endpoint(`Cria: ${name}`,secured,schema)}:{})};
   if(name!=='notificacoes') paths[`/admin/${name}/{id}`]={
     put:endpoint(`Atualiza: ${name}`,secured,schema,id),

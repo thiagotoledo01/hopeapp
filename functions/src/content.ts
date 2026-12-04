@@ -23,7 +23,7 @@ const publicFields:Record<string,readonly string[]>={
   liturgia:['titulo','data','tempo','cor','primeiraLeitura','salmo','segundaLeitura','evangelho','reflexao','fonte'],
   notificacoes:['titulo','descricao','destino'],
 };
-const listParams=z.object({limit:z.coerce.number().int().min(1).max(50).default(30),cursor:z.string().regex(/^[\w-]{1,330}$/).optional(),q:z.string().trim().max(80).optional(),status:z.string().max(32).optional(),categoria:z.string().max(60).optional(),de:z.iso.date().optional(),ate:z.iso.date().optional()})
+const listParams=z.object({limit:z.coerce.number().int().min(1).max(50).default(30),cursor:z.string().regex(/^[\w-]{1,330}$/).optional(),q:z.string().trim().max(80).optional(),status:z.string().max(32).optional(),categoria:z.string().max(60).optional(),atividade:z.enum(fitCategories).optional(),de:z.iso.date().optional(),ate:z.iso.date().optional()})
   .refine(v=>!v.de||!v.ate||v.de<=v.ate,{path:['ate'],message:'O fim precisa ser posterior ao início.'});
 const idParam=z.string().regex(/^[\w-]{1,128}$/);
 const timeZone=()=>process.env.HOPE_TIME_ZONE||'America/Sao_Paulo';
@@ -90,7 +90,7 @@ const retention=(resource:string,status:string)=>{
 const listOrder=(resource:string)=>resource==='eventos'?{field:'data',direction:'asc' as const}:['galeria','pocket'].includes(resource)?{field:'data',direction:'desc' as const}:resource==='avisos'?{field:'publicadoEm',direction:'desc' as const}:resource==='perguntas'?{field:'criadoEm',direction:'desc' as const}:undefined;
 const shiftDay=(day:string,days:number)=>new Date(Date.parse(`${day}T00:00:00Z`)+days*86_400_000).toISOString().split('T')[0];
 async function list(query:Query, input:unknown, displayable:(row:DocumentData)=>boolean=()=>true, order?:{field:string,direction:'asc'|'desc'}) {
-  const {limit,cursor,q,status,categoria,de,ate}=listParams.parse(input);
+  const {limit,cursor,q,status,categoria,atividade,de,ate}=listParams.parse(input);
   const search=q?.toLocaleLowerCase('pt-BR');
   const noticeCalendar=order?.field==='publicadoEm'&&!!(de||ate);
   const calendarFormat=noticeCalendar?new Intl.DateTimeFormat('sv-SE',{timeZone:timeZone()}):undefined;
@@ -126,7 +126,7 @@ async function list(query:Query, input:unknown, displayable:(row:DocumentData)=>
     const publication=calendarFormat?Date.parse(row.publicadoEm):NaN;
     const diaCalendario=calendarFormat&&Number.isFinite(publication)?calendarFormat.format(publication):undefined;
     if(noticeCalendar&&(!diaCalendario||(de&&diaCalendario<de)||(ate&&diaCalendario>ate))) continue;
-    if(displayable(row)&&(!status||row.status===status)&&(!categoria||row.categoria===categoria)&&
+    if(displayable(row)&&(!status||row.status===status)&&(!categoria||row.categoria===categoria)&&(!atividade||row.atividade===atividade)&&
       (!search||[row.titulo,row.descricao,row.texto,row.codigo,row.eventoCodigo,row.categoria].some(v=>typeof v==='string'&&v.toLocaleLowerCase('pt-BR').includes(search)))) items.push({...serialize(row),id:doc.id,...(diaCalendario?{diaCalendario}:{})});
     if(items.length>=limit) return {items,nextCursor:i+1<page.docs.length||page.size===Math.min(limit*5+1,251)?nextCursor:null};
   }

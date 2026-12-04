@@ -170,6 +170,24 @@ test('Migração PostgreSQL e Hope API no modo Supabase',async t=>{
     assert.equal((await call('/admin/sugestoes','GET',undefined,'normal-fixture')).status,403);
     assert.equal((await call('/admin/sugestoes','GET',undefined,admin)).body.data.items.length,1);
   });
+  await t.test('Ciclismo ecológico é aceito e filtrado no Hope Fit público e administrativo',async()=>{
+    const admin='local-fixture';
+    const base={titulo:'Pedalada do Hope',descricao:'Passeio de bicicleta da comunidade',data:'2097-04-12',horario:'09:00',local:'Salão da comunidade',administradorId:uid};
+    const activity='Ciclismo ecológico';
+    const cycling=await call('/admin/hope-fit','POST',{...base,atividade:activity,status:'publicado'},admin);
+    const draft=await call('/admin/hope-fit','POST',{...base,atividade:activity,status:'rascunho'},admin);
+    const walk=await call('/admin/hope-fit','POST',{...base,atividade:'Caminhadas',status:'publicado'},admin);
+    assert.equal(cycling.status,201);
+    assert.equal(draft.status,201);
+    assert.equal(walk.status,201);
+    assert.ok((await call('/categorias')).body.data.hopeFit.includes(activity));
+    const query=`?atividade=${encodeURIComponent(activity)}`;
+    const publicResults=await call(`/hope-fit${query}`);
+    assert.deepEqual(publicResults.body.data.items.map((item:{id:string})=>item.id),[cycling.body.data.id]);
+    assert.equal(publicResults.body.data.items[0].categoria,'Hope Fit');
+    const privateResults=await call(`/admin/hope-fit${query}`,'GET',undefined,admin);
+    assert.deepEqual(new Set(privateResults.body.data.items.map((item:{id:string})=>item.id)),new Set([cycling.body.data.id,draft.body.data.id]));
+  });
   await t.test('exclusão por titular retira evento da Agenda e do Hopiou, sem apagar auditoria nem reutilizar código',async()=>{
     const admin='local-fixture';
     const input={titulo:'Encontro antigo de teste',descricao:'Evento de teste já encerrado',categoria:'Encontros Hope',data:'2020-03-01',horario:'19:30',local:'Salão',administradorId:uid,status:'publicado',confirmacaoHabilitada:true};

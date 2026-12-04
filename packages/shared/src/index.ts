@@ -4,7 +4,7 @@ export {brand, tokens, spacing} from './design';
 export const permissions = ['avisos','eventos','presencas','perguntas','sugestoes','pocket','novenas','oracoes','galeria','hope-fit','notificacoes','liturgia','moderacao','auditoria'] as const;
 export type Permission = typeof permissions[number];
 export const eventCategories = ['Encontros Hope','Voluntariados','Visitas a instituições','Hope Fit','Celebrações','Outros compromissos'] as const;
-export const fitCategories = ['Corridas','Treinos coletivos na academia','Caminhadas','Terço caminhando'] as const;
+export const fitCategories = ['Corridas','Treinos coletivos na academia','Caminhadas','Terço caminhando','Ciclismo ecológico'] as const;
 export const prayerCategories = ['Louvor','Agradecimento','Perdão','Pedido','Intercessão','Oração da manhã','Oração da noite','Adoração','Momentos difíceis'] as const;
 export const questionCategories = ['Igreja Católica','Bíblia','Fé','Sacramentos','Doutrina','Orações','Grupo Hope'] as const;
 export const suggestionCategories = ['Temas de encontros','Atividades','Voluntariados','Melhorias no aplicativo','Hope Fit','Outros assuntos'] as const;

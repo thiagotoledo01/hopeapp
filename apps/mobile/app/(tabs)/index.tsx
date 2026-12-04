@@ -6,6 +6,7 @@ import { usePrefs } from '../../src/state';
 import { Button, Copy, Feedback, Icon, Row, Screen, type IconName } from '../../src/ui';
 import { WordCard } from '../../src/word-card';
 import { InstallHint } from '../../src/install-hint';
+import { ReleaseNotice } from '../../src/release-notice';
 import { memberTones, type MemberTone } from '../../src/member-tones';
 
 function SectionTitle({ children, tone, icon }: { children: string; tone: MemberTone; icon: IconName }) {
@@ -53,6 +54,7 @@ export default function Home() {
   return <Screen title="Início" subtitle={date.charAt(0).toUpperCase() + date.slice(1)} settings tone="cyan">
     <WordCard />
     <InstallHint />
+    <ReleaseNotice />
     <View style={{ gap: 7 }}>
       <SectionTitle icon="calendar-outline" tone="lime">Próximo encontro</SectionTitle>
       {next ? <NextEvent item={next} /> : <>

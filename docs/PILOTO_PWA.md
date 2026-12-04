@@ -37,3 +37,9 @@ No novo site, adicione o rewrite **`/*` → `/index.html`**, ação **Rewrite**.
 - Testar avisos, Agenda, Liturgia e Hopiou manual sem login de membro. Arquivar eventos de teste antes da divulgação. Evitar mídia pesada e verificar **Render → Billing** durante o piloto. Não usar produção para testes de carga: validar concorrência em ambiente isolado.
 
 Não é necessário Apple Developer Program, Play Console ou conta de membro. O PWA não foi projetado para uso totalmente offline. A entrega de Web Push exige permissão, conectividade e pode sofrer atraso do provedor ou do aparelho.
+
+## 4. Publique as próximas versões
+
+1. Para cada atualização publicada do app dos membros, aumente a versão em `apps/mobile/package.json` e atualize a entrada `apps/mobile` no `package-lock.json`. O Expo e as Configurações usam a mesma versão.
+2. Adicione a versão no início de `apps/mobile/src/releases.ts`, com um resumo curto em português do que mudou para os membros. Mantenha as notas anteriores. O teste do app verifica se a versão e as notas coincidem.
+3. O aviso de novidades aparece no Início até a pessoa dispensá-lo naquele aparelho e não dispara push. O histórico fica sempre em **Configurações → Novidades do app**.
