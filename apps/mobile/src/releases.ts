@@ -3,6 +3,12 @@ import { version } from '../package.json';
 export const APP_VERSION = version;
 export const releases = [
   {
+    version: '1.0.2',
+    changes: [
+      'A área de perguntas e respostas agora se chama Hope Responde.',
+    ],
+  },
+  {
     version: '1.0.1',
     changes: [
       'Ciclismo ecológico no Hope Fit: encontre os passeios no app e cadastre novas atividades pelo painel.',

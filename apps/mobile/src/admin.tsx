@@ -12,7 +12,7 @@ import { Button, Card, Chips, Copy, Feedback, Input, Kicker, logo, Row, Screen, 
 
 export const adminResources: Record<AdminResource, [string, IconName, string]> = {
   avisos: ['Avisos', 'megaphone-outline', 'avisos'], eventos: ['Eventos', 'calendar-outline', 'eventos'],
-  presencas: ['Presenças', 'people-outline', 'presencas'], perguntas: ['Rodrigo Responde', 'chatbubbles-outline', 'perguntas'],
+  presencas: ['Presenças', 'people-outline', 'presencas'], perguntas: ['Hope Responde', 'chatbubbles-outline', 'perguntas'],
   sugestoes: ['Sugestões', 'bulb-outline', 'sugestoes'], pocket: ['Hope Pocket', 'layers-outline', 'pocket'],
   oracoes: ['Roteiros de Oração', 'heart-outline', 'oracoes'], intencoes: ['Intenções de Oração', 'hand-left-outline', 'oracoes'],
   novenas: ['Novenas', 'flame-outline', 'novenas'], galeria: ['Galeria', 'images-outline', 'galeria'],
