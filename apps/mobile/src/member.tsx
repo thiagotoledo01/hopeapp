@@ -11,7 +11,8 @@ import { eventReminderTime } from './event-reminder';
 import { cancelReminder, scheduleReminder } from './notifications';
 import { readPresence, writePresence, type DevicePresence } from './presence-store';
 import { usePrefs } from './state';
-import { Action, Button, Card, Chips, Copy, Feedback, Icon, Input, Kicker, Row, Screen, type IconName } from './ui';
+import { fitImage } from './fit-images';
+import { Action, Button, Card, Chips, Copy, Feedback, FeatureTile, Icon, Input, Kicker, Row, Screen, type IconName, type TileColor } from './ui';
 
 export const publicPath = (resource: PublicResource, id?: string) => id ? { pathname: '/conteudo/[resource]/[id]' as const, params: { resource, id } } : { pathname: '/conteudo/[resource]' as const, params: { resource } };
 export const itemId = (resource: PublicResource, item: Item) => resource === 'eventos' || resource === 'hope-fit' ? field(item, 'codigo') || item.id : item.id;
@@ -41,6 +42,7 @@ export function ContentRow({ resource, item }: { resource: PublicResource; item:
   const [title, , icon, tone] = catalog[resource];
   const image = field(item, 'imagem', 'imagemUrl', 'capa');
   const activity = resource === 'hope-fit' ? field(item, 'atividade') : '';
+  const fallback = resource === 'hope-fit' ? fitImage(activity) : undefined;
   const detail = [displayDate(field(item, 'data') || dateOf(item)), field(item, 'horario'), field(item, 'local')].filter(Boolean).join(' · ');
   const id = itemId(resource, item);
   const open = () => {
@@ -55,12 +57,16 @@ export function ContentRow({ resource, item }: { resource: PublicResource; item:
     const total = (field(item, 'resposta') ? 1 : 0) + (Number(item.quantidadeRespostasComunidade) || 0);
     return <Row title={titleOf(item)} subtitle={`${total} ${total === 1 ? 'resposta' : 'respostas'}`} icon={icon} tone={tone} onPress={open} />;
   }
-  if (image && (['pocket', 'novenas', 'eventos', 'hope-fit'] as string[]).includes(resource)) return <Pressable accessibilityRole="button" onPress={open}>
-    <Card style={{ padding: 0, overflow: 'hidden' }}><Image source={{ uri: image }} accessibilityIgnoresInvertColors style={{ height: 150, width: '100%' }} /><View style={{ paddingHorizontal: 14, paddingBottom: 14, gap: 4 }}><Kicker>{activity || field(item, 'categoria') || title}</Kicker><Copy size={19} bold>{titleOf(item)}</Copy><Copy size={13} muted>{detail || descriptionOf(item)}</Copy></View></Card>
+  if ((image || fallback) && (['pocket', 'novenas', 'eventos', 'hope-fit'] as string[]).includes(resource)) return <Pressable accessibilityRole="button" onPress={open}>
+    <Card style={{ padding: 0, overflow: 'hidden' }}><Image source={image ? { uri: image } : fallback!} accessibilityIgnoresInvertColors style={{ height: 190, width: '100%' }} /><View style={{ paddingHorizontal: 18, paddingBottom: 18, gap: 5 }}><Kicker>{activity || field(item, 'categoria') || title}</Kicker><Copy size={21} bold>{titleOf(item)}</Copy><Copy size={13} muted>{detail || descriptionOf(item)}</Copy></View></Card>
   </Pressable>;
   const feast = resource === 'novenas' && field(item, 'festa');
   const subtitle = feast ? `Próxima festa: ${displayDate(feast)}` : detail || descriptionOf(item).slice(0, 120) || field(item, 'categoria', 'status');
   return <Row title={titleOf(item)} subtitle={resource === 'notificacoes' && !prefs.read.includes(id) ? ['Nova', subtitle].filter(Boolean).join(' · ') : [activity, subtitle].filter(Boolean).join(' · ')} icon={icon} tone={tone} onPress={open} />;
+}
+export function ResourceTile({ resource, color, tall, cta, kicker }: { resource: PublicResource; color: TileColor; tall?: boolean; cta?: string; kicker?: string }) {
+  const [title, subtitle, icon] = catalog[resource];
+  return <FeatureTile title={title} subtitle={subtitle} icon={icon} color={color} tall={tall} cta={cta} kicker={kicker} onPress={() => router.push(publicPath(resource))} />;
 }
 export function ResourceLink({ resource }: { resource: PublicResource }) {
   const [title, subtitle, icon, tone] = catalog[resource];
@@ -162,7 +168,9 @@ export function ResourceDetail({ resource, id }: { resource: PublicResource; id:
   });
   const [linkError, setLinkError] = useState('');
   const item = query.data && isCurrent(query.data) && (!(query.error instanceof ApiError) || ![403,404].includes(query.error.status)) ? query.data : undefined;
-  const image = item && resource !== 'avisos' && resource !== 'galeria' && field(item, 'imagem', 'imagemUrl');
+  const remoteImage = item && resource !== 'avisos' && resource !== 'galeria' && field(item, 'imagem', 'imagemUrl');
+  const localImage = resource === 'hope-fit' && item ? fitImage(field(item, 'atividade')) : undefined;
+  const image = remoteImage || localImage;
   const event = resource === 'eventos' || resource === 'hope-fit';
   function open(url: string) {
     if (!/^https:\/\//i.test(url)) return;
@@ -171,7 +179,7 @@ export function ResourceDetail({ resource, id }: { resource: PublicResource; id:
   return <Screen title={item ? titleOf(item) : catalog[resource][0]} back>
     <Feedback loading={query.isPending} error={query.error} retry={() => void query.refetch()} />
     {item && <>
-      {!event && !!image && <Image source={{ uri: image }} style={{ height: 220, borderRadius: 18 }} resizeMode="cover" />}
+      {!event && !!image && <Image source={remoteImage ? { uri: remoteImage } : localImage} style={{ height: 220, borderRadius: 18 }} resizeMode="cover" />}
       {resource !== 'galeria' && <Card>
         <Kicker>{event ? field(item, 'atividade', 'categoria') || catalog[resource][0] : field(item, 'categoria') || catalog[resource][0]}</Kicker>
         {!!dateOf(item) && <Copy bold>{[displayDate(field(item, 'data') || dateOf(item)), field(item, 'horario'), field(item, 'local')].filter(Boolean).join(' · ')}</Copy>}
@@ -187,7 +195,7 @@ export function ResourceDetail({ resource, id }: { resource: PublicResource; id:
         <Submission resource="resposta" questionId={id} />
       </>}
       {event && item.status === 'publicado' && <EventReminder item={item} />}
-      {event && !!image && <Image source={{ uri: image }} style={{ height: 220, borderRadius: 18 }} resizeMode="cover" />}
+      {event && !!image && <Image source={remoteImage ? { uri: remoteImage } : localImage} style={{ height: 220, borderRadius: 18 }} resizeMode="cover" />}
       {event && !!descriptionOf(item) && <Card><Copy>{descriptionOf(item)}</Copy></Card>}
       {resource === 'pocket' && <PocketDetails item={item} />}
       {resource === 'novenas' && <Novena item={item} />}
@@ -386,6 +394,7 @@ export function Daily() {
     queryFn: ({ signal }) => api<DailyReadingDay | null>(`/leituras-diarias?data=${date}`, { signal }),
   });
   const readings = query.data?.leituras ?? [];
+  const fromTeam = query.data?.origem === 'equipe';
   const gospel = readings.find((reading) => reading.tipo === 'evangelho' && reading.texto);
   const move = (delta: number) => {
     const day = new Date(`${date}T12:00:00Z`);
@@ -415,7 +424,7 @@ export function Daily() {
       </Card>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
         <View style={{ flex: 1, minWidth: 150 }}>
-          <Copy size={13} muted>Texto bíblico: Bíblia Portuguesa Mundial, domínio público. Não é a tradução oficial do lecionário da CNBB.</Copy>
+          <Copy size={13} muted>{fromTeam ? 'Conteúdo litúrgico preparado pela equipe Hope.' : 'Texto bíblico: Bíblia Portuguesa Mundial, domínio público. Não é a tradução oficial do lecionário da CNBB.'}</Copy>
         </View>
         <View style={{ flexDirection: 'row', gap: 6 }}>
           <Action icon="remove" label="Diminuir texto" disabled={fontSize <= 13} onPress={() => setFontSize(n => n - 1)} />
@@ -425,13 +434,18 @@ export function Daily() {
       {readings.map((reading, index) => <Card key={`${reading.referencia}:${index}`}>
         <Kicker>{reading.rotulo.toUpperCase()}</Kicker>
         <Copy size={20} bold>{reading.referencia}</Copy>
-        {reading.tipo === 'salmo' && !reading.referencia.includes(',') && <Copy size={13} muted>Salmo bíblico completo, sem o refrão litúrgico.</Copy>}
-        {reading.texto ? <Copy size={fontSize}>{reading.texto}</Copy> : <Copy muted>O texto desta referência não está disponível nesta edição.</Copy>}
+        {reading.tipo === 'salmo' && !fromTeam && !reading.referencia.includes(',') && <Copy size={13} muted>Salmo bíblico completo, sem o refrão litúrgico.</Copy>}
+        {reading.texto ? <Copy size={fontSize}>{reading.texto}</Copy> : <Copy muted>{fromTeam ? 'O texto desta leitura não foi informado.' : 'O texto desta referência não está disponível nesta edição.'}</Copy>}
         {reading === gospel && <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
           <Action icon={saved ? 'bookmark' : 'bookmark-outline'} label={saved ? 'Remover favorito' : 'Salvar evangelho'} onPress={() => update((p) => ({ ...p, saved: saved ? p.saved.filter((s) => s !== bookmark) : [...p.saved, bookmark] }))} />
-          {Platform.OS !== 'web' && <Action icon="share-social-outline" label="Compartilhar leitura" onPress={() => void Share.share({ message: `${gospel.referencia}\n\n${gospel.texto}\n\nBíblia Portuguesa Mundial` }).catch(() => setError('Não foi possível compartilhar.'))} />}
+          {Platform.OS !== 'web' && <Action icon="share-social-outline" label="Compartilhar leitura" onPress={() => void Share.share({ message: `${gospel.referencia}\n\n${gospel.texto}\n\n${fromTeam ? 'Liturgia Diária — Hope' : 'Bíblia Portuguesa Mundial'}` }).catch(() => setError('Não foi possível compartilhar.'))} />}
         </View>}
       </Card>)}
+      {!!query.data.reflexao && <Card>
+        <Kicker>REFLEXÃO</Kicker>
+        <Copy size={fontSize}>{query.data.reflexao}</Copy>
+      </Card>}
+      {!!query.data.fonte && <Copy size={12} muted>Fonte: {query.data.fonte}</Copy>}
     </>}
     {!!error && <Copy>{error}</Copy>}
   </Screen>;

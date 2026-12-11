@@ -53,10 +53,10 @@ test('Migração PostgreSQL e Hope API no modo Supabase',async t=>{
   });
   await db.collection('administradores').doc(uid).set({nome:'Editor teste',ativo:true,role:'superadministrador',permissoes:[],sessaoValidaDesde:now-1000});
   const ordinary='ea550ec7-2fb1-4431-b88b-2e9b09b73adf';
-  await db.collection('administradores').doc(ordinary).set({nome:'Administrador comum',ativo:true,role:'administrador',permissoes:[]});
+  await db.collection('administradores').doc(ordinary).set({nome:'Administrador comum',ativo:true,role:'administrador',permissoes:['presencas']});
   const addresses=new Map([[uid,'super@example.invalid'],[ordinary,'comum@example.invalid']]);
   const server=buildApp(db.asStore(),{provider:'supabase',identity:{
-    verify:async token=>token==='local-fixture' ? {uid,hopeRole:'superadministrador',sessionStartedAt:now} : token==='normal-fixture' ? {uid:ordinary,hopeRole:'administrador',sessionStartedAt:now}:null,
+    verify:async token=>token==='local-fixture' ? {uid,hopeRole:'superadministrador',sessionStartedAt:now} : token==='normal-fixture' ? {uid:ordinary,hopeRole:'administrador',hopePermissions:['presencas'],sessionStartedAt:now}:null,
     requireUser:async()=>{},disable:async()=>{},claims:async()=>{},
     accounts:{
       email:async id=>addresses.get(id)??null,
@@ -89,6 +89,23 @@ test('Migração PostgreSQL e Hope API no modo Supabase',async t=>{
     assert.equal(empty.status,200);
     assert.equal(empty.body.data,null);
   }
+  await t.test('Liturgia escrita pela equipe tem prioridade sobre as leituras automáticas',async()=>{
+    const liturgy={titulo:'Liturgia de teste',data:'2099-12-02',tempo:'Tempo comum',cor:'Verde',
+      primeiraLeitura:{referencia:'Is 1,1-2',texto:'Texto completo da primeira leitura.'},
+      salmo:{referencia:'Sl 1',texto:'Texto completo do salmo responsorial.'},
+      evangelho:{referencia:'Mt 1,1-2',texto:'Texto completo do Evangelho.'},
+      reflexao:'Reflexão preparada pela equipe.',fonte:'https://example.invalid/liturgia',status:'publicado'};
+    const created=await call('/admin/liturgia','POST',liturgy,'local-fixture');
+    assert.equal(created.status,201,JSON.stringify(created.body));
+    const daily=await call('/leituras-diarias?data=2099-12-02');
+    assert.equal(daily.status,200);
+    assert.equal(daily.body.data.origem,'equipe');
+    assert.deepEqual(daily.body.data.leituras.map((item:{rotulo:string})=>item.rotulo),['Primeira leitura','Salmo responsorial','Evangelho']);
+    assert.equal(daily.body.data.leituras[2].texto,'Texto completo do Evangelho.');
+    assert.equal(daily.body.data.reflexao,'Reflexão preparada pela equipe.');
+    const publicLiturgy=await call('/liturgia?data=2099-12-02');
+    assert.equal(publicLiturgy.body.data.titulo,'Liturgia de teste');
+  });
   await t.test('Agenda filtra avisos publicados pela data local e pagina sem expor rascunhos',async()=>{
     const date=new Intl.DateTimeFormat('sv-SE',{timeZone:process.env.HOPE_TIME_ZONE||'America/Sao_Paulo'});
     const fixture={descricao:'Aviso de teste da Agenda',categoria:'Oração',status:'publicado'};
@@ -336,12 +353,33 @@ test('Migração PostgreSQL e Hope API no modo Supabase',async t=>{
   const listed=await call('/eventos?de=2099-01-01&ate=2099-12-31');
   assert.equal(listed.body.data.items[0].codigo,code);
   assert.equal(listed.body.data.items[0].administradorId,undefined);
+  await db.collection('administradores').doc(ordinary).update({permissoes:['presencas']});
   await db.collection('integracoes_whatsapp').doc(uid).set({modo:'manual',numero:'15550102030',ativo:true});
+  await db.collection('configuracoes').doc('whatsapp_atendentes').set({
+    atendentes:[
+      {nome:'Atendente A',numero:'15550100001'},
+      {nome:'Atendente B',numero:'15550100002'},
+      {nome:'Atendente C',numero:'15550100003'},
+    ],
+    proximo:0,
+  });
   const start=await call('/presencas/iniciar','POST',{codigo:code});
   assert.equal(start.status,201);
   const {referencia}=start.body.data;
-  assert.equal((await call('/presencas/manual','POST',{codigo:code,referencia},'local-fixture')).status,200);
-  const repeated=await call('/presencas/manual','POST',{codigo:code,referencia},'local-fixture');
+  assert.deepEqual(Object.keys(start.body.data).sort(),['expiraEm','referencia','url']);
+  assert.match(start.body.data.url,/wa\.me\/15550100001/);
+  const second=await call('/presencas/iniciar','POST',{codigo:code});
+  assert.match(second.body.data.url,/wa\.me\/15550100002/);
+  const third=await call('/presencas/iniciar','POST',{codigo:code});
+  assert.match(third.body.data.url,/wa\.me\/15550100003/);
+  const fourth=await call('/presencas/iniciar','POST',{codigo:code});
+  assert.match(fourth.body.data.url,/wa\.me\/15550100001/);
+  assert.equal((await db.collection('configuracoes').doc('whatsapp_atendentes').get()).get('proximo'),1);
+  const listedPresences=await call('/admin/presencas','GET',undefined,'normal-fixture');
+  assert.equal(listedPresences.status,200);
+  assert.ok(listedPresences.body.data.items.some((row:{id:string})=>row.id===code));
+  assert.equal((await call('/presencas/manual','POST',{codigo:code,referencia},'normal-fixture')).status,200);
+  const repeated=await call('/presencas/manual','POST',{codigo:code,referencia},'normal-fixture');
   assert.equal(repeated.status,200);
   assert.equal(repeated.body.data.quantidadeConfirmados,1);
   const actual=await call(`/eventos/${code}`);

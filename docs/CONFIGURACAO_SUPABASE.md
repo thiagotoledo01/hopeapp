@@ -116,7 +116,7 @@ Copy-Item apps/mobile/.env.supabase.example apps/mobile/.env
    npm.cmd run start --workspace @hope/mobile
    ```
 
-4. Teste: o membro entra sem cadastro; um administrador consegue solicitar recuperação, entrar, publicar um aviso e sair; uma conta Auth sem permissão é recusada. O administrador responsável consegue validar um Hopiou e ver o contador. Não valide apenas `/health` para considerar o ambiente pronto.
+4. Teste: o membro entra sem cadastro; um administrador consegue solicitar recuperação, entrar, publicar um aviso e sair; uma conta Auth sem permissão é recusada. Uma conta com `presencas` consegue validar um Hopiou e ver o contador. Não valide apenas `/health` para considerar o ambiente pronto.
 
 ## 7. WhatsApp, deploy e cuidados
 
@@ -129,6 +129,8 @@ Copy-Item apps/mobile/.env.supabase.example apps/mobile/.env
   on conflict (collection, id) do update set body = excluded.body;
   ```
 
+  O rodízio entre Beatriz, Alice e Marina fica em `configuracoes/whatsapp_atendentes`. Prefira **Table Editor → `hope_private` → `documents`** para preencher os números em particular, conforme [Fila de atendentes](WHATSAPP_ATENDENTES.md). O número do vínculo acima é apenas reserva quando a fila não estiver configurada.
+
 - **Oficial:** habilite Meta Cloud API, configure também `wabaId` e `phoneNumberId` no documento acima, declare `META_APP_SECRET` e `META_WEBHOOK_VERIFY_TOKEN` no servidor e ajuste `WHATSAPP_MODE=oficial`. A callback é `https://SUA_HOPE_API/api/v1/webhooks/whatsapp`. O [guia da Meta](CONFIGURACAO_WHATSAPP.md) continua útil para WABA e webhook; ignore os passos específicos do Firestore/Cloud Functions e use este tutorial para armazenamento e deploy.
 - **Deploy:** hospede o Node 22 em um serviço com egress PostgreSQL e HTTPS; há [`functions/Dockerfile.supabase`](../functions/Dockerfile.supabase) para build a partir da raiz (`docker build -f functions/Dockerfile.supabase -t hope-api .`). Defina as variáveis no gerenciador de segredos e `HOST=0.0.0.0` no contêiner. Publique `apps/admin-web/dist` em um host estático com fallback SPA, inclusive para `/recuperar`. Configure os apps para HTTPS antes de gerar o build de distribuição.
 - **Proteção:** neste modo não há Firebase App Check. O limite de envios continua na API; ajuste a confiança em proxies somente depois de verificar a topologia, e avalie limites de borda/WAF para largura de banda e leituras públicas. Atestação móvel não tem substituto automático. Para avisos e lembretes remotos do PWA, configure [Web Push](PILOTO_PWA.md). Lembretes locais do app nativo continuam disponíveis.
@@ -140,7 +142,7 @@ Copy-Item apps/mobile/.env.supabase.example apps/mobile/.env
 1. Confira `WHATSAPP_MODE=manual` na Hope API e o vínculo ativo do responsável com um número autorizado para testes. Não use números de membros para configurar a integração.
 2. No painel, crie ou edite um evento de teste futuro. Deixe **Publicado**, habilite a confirmação, selecione o administrador vinculado e anote o contador inicial.
 3. No app, sem login, abra o evento na **Agenda** e toque em **Confirmar pelo WhatsApp**. Envie a mensagem pré-preenchida apenas ao número autorizado. Não copie o nome, número ou texto completo da conversa para o painel.
-4. No painel, entre com o responsável e vá em **Hopiou! (Presenças) → Registrar presença**. Informe o código do evento e cole apenas a referência temporária. Antes de verificar no app, registre a mesma referência outra vez: o total deve continuar apenas uma unidade acima do inicial.
+4. No painel, entre com uma conta que tenha a permissão `presencas` e vá em **Hopiou! (Presenças) → Registrar presença**. Informe o código do evento e cole apenas a referência temporária. Antes de verificar no app, registre a mesma referência outra vez: o total deve continuar apenas uma unidade acima do inicial.
 5. No app, toque em **Verificar confirmação** e confira **Presença confirmada**. Ao terminar, arquive o evento de teste.
 
 ### Testes locais sem projeto real

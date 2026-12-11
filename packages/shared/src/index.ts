@@ -57,7 +57,7 @@ export const schemas = {
   galeria:z.strictObject({url:https}),
   perguntas:z.strictObject({resposta:text(6000).optional(),status:z.enum(['pendente','publicado','arquivado','rejeitado'])}),
   sugestoes:z.strictObject({status:z.enum(['nao_lida','lida','em_analise','aceita','concluida','arquivada'])}),
-  liturgia:z.strictObject({titulo:name,data:date,tempo:name,cor:name,primeiraLeitura:reading,salmo:reading,segundaLeitura:reading.optional(),evangelho:reading,reflexao:description.optional(),fonte:https,status}),
+  liturgia:z.strictObject({titulo:name,data:date,tempo:name,cor:name,primeiraLeitura:reading,salmo:reading,segundaLeitura:reading.optional(),evangelho:reading,reflexao:description.optional(),fonte:https.optional(),status}),
   termos:z.strictObject({termo:z.string().trim().min(3).max(40),nivel:z.enum(['suspeito','bloqueado'])}),
   notificacoes:z.strictObject({titulo:name,descricao:text(250),destino:z.enum(['inicio','oracao','agenda','pocket','mais']).default('inicio')}),
 };

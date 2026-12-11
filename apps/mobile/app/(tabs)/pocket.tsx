@@ -3,5 +3,5 @@ import { catalog } from '../../src/catalog';
 import { Screen } from '../../src/ui';
 
 export default function Pocket() {
-  return <Screen title={catalog.pocket[0]} subtitle={catalog.pocket[1]} tone="amber"><ResourceList resource="pocket" embedded /></Screen>;
+  return <Screen title={catalog.pocket[0]} subtitle={catalog.pocket[1]} tone="amber" tabbed><ResourceList resource="pocket" embedded /></Screen>;
 }

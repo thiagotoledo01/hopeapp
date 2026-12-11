@@ -438,10 +438,10 @@ export function Attendance({ profile }: { profile: RecordItem }) {
     finally { setBusy(false); }
   }
   const rows = state.page?.items ?? [];
-  const rowActions = (row: RecordItem) => row.administradorId === profile.uid ? <>
-    <button type="button" className="button" disabled={busy || row.confirmacaoHabilitada === false} aria-label={`Registrar presença: ${rowTitle(row)}`} onClick={() => start('manual', row)}>Registrar</button>
+  const rowActions = (row: RecordItem) => <>
+    <button type="button" className="button" disabled={busy} aria-label={`Registrar presença: ${rowTitle(row)}`} onClick={() => start('manual', row)}>Registrar</button>
     <button type="button" className="button" disabled={busy} aria-label={`Ajustar confirmações: ${rowTitle(row)}`} onClick={() => start('ajuste', row)}>Ajustar</button>
-  </> : null;
+  </>;
   return <>
     <Heading {...attendance} actions={<div className="button-row"><button className="button" disabled={busy} onClick={() => start('ajuste')}>Ajustar contador</button><button className="button primary" disabled={busy} onClick={() => start('manual')}><Plus size={18} /> Registrar presença</button></div>} />
     {message && <p className="notice success" role="status">{message}</p>}

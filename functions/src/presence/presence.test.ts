@@ -115,7 +115,7 @@ function memoryDb() {
   return { db: db as unknown as Firestore, documents };
 }
 
-test("presence HTTP contract: verification, signatures, recipient/owner, concurrent counts, TTL and audit", async (t) => {
+test("presence HTTP contract: verification, signatures, authorized admins, concurrent counts, TTL and audit", async (t) => {
   const env = ["NODE_ENV", "FUNCTIONS_EMULATOR", "GCLOUD_PROJECT", "WHATSAPP_MODE", "META_APP_SECRET", "META_WEBHOOK_VERIFY_TOKEN"] as const;
   const previous = env.map((k) => [k, process.env[k]] as const);
   t.after(() => {
@@ -239,13 +239,13 @@ test("presence HTTP contract: verification, signatures, recipient/owner, concurr
     key.startsWith("webhooks_processados_temporarios/") && value.expiraEm instanceof Timestamp));
 
   const adjustment = { codigo: "event1", quantidadeConfirmados: 0, motivo: "correcao_contagem", idempotencia: "operation_adjust_1" };
-  assert.equal((await post("/presencas/ajuste", adjustment, { "x-test-admin": "admin-b" })).status, 404);
   assert.equal((await post("/presencas/ajuste", adjustment)).status, 401);
-  assert.equal((await post("/presencas/ajuste", adjustment, { "x-test-admin": "admin-a" })).status, 200);
+  assert.equal((await post("/presencas/ajuste", adjustment, { "x-test-admin": "admin-b" })).status, 200);
   assert.equal(count(), 0);
   assert.equal(publicCount(), 0);
   const audit = [...documents].filter(([key]) => key.startsWith("auditoria/"));
   assert.equal(audit.length, 1);
+  assert.equal(audit[0][1].administradorId, "admin-b");
   assert.equal(audit[0][1].acao, "ajuste");
   assert.equal(audit[0][1].recurso, "presencas");
   assert.equal(audit[0][1].antes, 1);
@@ -254,14 +254,14 @@ test("presence HTTP contract: verification, signatures, recipient/owner, concurr
   process.env.WHATSAPP_MODE = "manual";
   documents.set("integracoes_whatsapp/admin-a", { numero: "551123456789" });
   const manual = { codigo: "event1", referencia: await start() };
-  assert.equal((await post("/presencas/manual", manual, { "x-test-admin": "admin-b" })).status, 404);
+  assert.equal((await post("/presencas/manual", manual, { "x-test-admin": "admin-b" })).status, 200);
   assert.equal((await signed(payload(manual.referencia))).status, 200);
-  assert.equal(count(), 0);
+  assert.equal(count(), 1);
   assert.equal((await post("/presencas/manual", manual, admin)).status, 200);
   assert.equal((await post("/presencas/manual", manual, admin)).status, 200);
   assert.equal(await lookup(manual.referencia), "confirmado");
   assert.equal((await post("/presencas/manual", manual, admin)).status, 404);
-  assert.equal((await post("/presencas/ajuste", adjustment, admin)).status, 200);
+  assert.equal((await post("/presencas/ajuste", adjustment, { "x-test-admin": "admin-b" })).status, 200);
   assert.equal(count(), 1);
   assert.equal(publicCount(), 1);
 

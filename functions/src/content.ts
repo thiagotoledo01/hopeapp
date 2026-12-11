@@ -88,6 +88,29 @@ const retention=(resource:string,status:string)=>{
 };
 
 const listOrder=(resource:string)=>resource==='eventos'?{field:'data',direction:'asc' as const}:['galeria','pocket'].includes(resource)?{field:'data',direction:'desc' as const}:resource==='avisos'?{field:'publicadoEm',direction:'desc' as const}:resource==='perguntas'?{field:'criadoEm',direction:'desc' as const}:undefined;
+type DailyReadingDay={data:string;titulo:string;cor:string;origem:'equipe'|'automatica';leituras:{tipo:string;rotulo:string;referencia:string;texto:string|null}[];reflexao?:string;fonte?:string};
+function manualReading(value:unknown, tipo:string, rotulo:string) {
+  if(!value||typeof value!=='object') return null;
+  const {referencia,texto}=value as {referencia?:unknown;texto?:unknown};
+  if(typeof referencia!=='string'||!referencia.trim()||typeof texto!=='string'||!texto.trim()) return null;
+  return {tipo,rotulo,referencia:referencia.trim(),texto:texto.trim()};
+}
+/** Prefere a liturgia escrita pela equipe; o serviço automático é apenas reserva. */
+function manualDailyReading(row:DocumentData,data:string):DailyReadingDay|null {
+  const leituras=[
+    manualReading(row.primeiraLeitura,'leitura','Primeira leitura'),
+    manualReading(row.salmo,'salmo','Salmo responsorial'),
+    manualReading(row.segundaLeitura,'leitura','Segunda leitura'),
+    manualReading(row.evangelho,'evangelho','Evangelho'),
+  ].filter((item):item is NonNullable<typeof item>=>!!item);
+  if(!leituras.length) return null;
+  return {
+    data,titulo:typeof row.titulo==='string'?row.titulo:'Liturgia Diária',cor:typeof row.cor==='string'?row.cor:'',
+    origem:'equipe',leituras,
+    ...(typeof row.reflexao==='string'&&row.reflexao.trim()?{reflexao:row.reflexao.trim()}:{}),
+    ...(typeof row.fonte==='string'&&row.fonte.trim()?{fonte:row.fonte.trim()}:{}),
+  };
+}
 const shiftDay=(day:string,days:number)=>new Date(Date.parse(`${day}T00:00:00Z`)+days*86_400_000).toISOString().split('T')[0];
 async function list(query:Query, input:unknown, displayable:(row:DocumentData)=>boolean=()=>true, order?:{field:string,direction:'asc'|'desc'}) {
   const {limit,cursor,q,status,categoria,atividade,de,ate}=listParams.parse(input);
@@ -142,11 +165,17 @@ export function contentRouter(db:Firestore,guard:ReturnType<typeof guards>,runti
   });
   r.get('/leituras-diarias',guard.publicGuard,async(req,res)=>{
     const day=z.iso.date().parse(req.query.data??today());
+    const manual=await projection(db,'liturgia',day).get();
+    const manualData=manual.data();
+    if(manualData&&canRead('liturgia',manualData)){
+      const written=manualDailyReading(manualData,day);
+      if(written){res.set('Cache-Control','private, max-age=300');ok(res,written);return;}
+    }
     let readings:Awaited<ReturnType<typeof dailyReadings>>;
     try{readings=await dailyReadings(day);}
     catch{throw new ApiError(503,'LEITURAS_INDISPONIVEIS','Não foi possível buscar as leituras agora. Tente novamente em instantes.');}
     res.set('Cache-Control','private, max-age=300');
-    ok(res,readings);
+    ok(res,readings?{...readings,origem:'automatica'}:null);
   });
   r.get(['/liturgia','/evangelho'],guard.publicGuard,async(req,res)=>{
     const day=z.iso.date().parse(req.query.data??today());
@@ -163,10 +192,8 @@ export function contentRouter(db:Firestore,guard:ReturnType<typeof guards>,runti
     ok(res,{...page,items:page.items.map((item:Record<string,unknown>)=>({id:item.id,uid:item.id,nome:item.nome}))});
   });
   r.get('/admin/presencas',guard.authorize('presencas'),async(req,res)=>{
-    const actor=res.locals.admin as Admin;
     const events=source(db,'eventos');
-    const query=actor.role==='superadministrador'?events:events.where('administradorId','==',actor.uid);
-    const page=await list(query,req.query,row=>!eventRemoved(row)&&row.confirmacaoHabilitada===true);
+    const page=await list(events,req.query,row=>!eventRemoved(row)&&row.confirmacaoHabilitada===true);
     ok(res,{...page,items:page.items.map(row=>{
       const {id,codigo,titulo,data,horario,status,responsavel,administradorId,prazoConfirmacao,quantidadeConfirmados,limiteParticipantes}=row as DocumentData;
       return {id,codigo,titulo,data,horario,status,responsavel,administradorId,prazoConfirmacao,quantidadeConfirmados,limiteParticipantes};

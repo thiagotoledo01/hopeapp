@@ -7,6 +7,7 @@
 | `perguntas`, `sugestoes` | Texto voluntário sem cadastro, categoria opcional, moderação e status. Apenas perguntas respondidas e publicadas têm projeção. Sugestões não são públicas. |
 | `publicacoes/{recurso}/itens/{id}` | Projeções sem UID administrativo ou acessos privados. Em avisos, datas opcionais como Timestamps controlam publicação e vencimento. |
 | `configuracoes/eventos_AAAA` | Sequência anual transacional, não há cadastro de categorias ou grupos. |
+| `configuracoes/whatsapp_atendentes` | Fila privada de rodízio do modo manual: nomes e números das atendentes, nunca expostos por APIs públicas. |
 | `auditoria`, `termos_moderacao` | Controle administrativo e termos configuráveis. |
 | `sessoes_confirmacao_temporarias`, `webhooks_processados_temporarios`, `limites_temporarios` | Registros técnicos privados com `expiraEm` para TTL. A presença não usa telefone, hash de telefone, nome ou ID permanente de remetente. |
 | `integracoes_whatsapp/{uid}` | Configuração por administrador; não armazena segredos. |

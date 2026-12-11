@@ -5,8 +5,8 @@ Marque somente depois de validar no ambiente correspondente. Registre o ID do pr
 ## Supabase e publicação (ambiente atual)
 
 - [ ] Login do superadministrador, aviso publicado, Agenda e **Liturgia Diária** testados sem login de membro. Confira que o Evangelho aparece dentro da Liturgia. Veja [fontes litúrgicas](FONTES_LITURGICAS.md).
-- [ ] Hopiou manual validado com um evento de teste: referência aceita pelo responsável, contador aumenta uma vez e o app mostra a confirmação. Use o roteiro de [configuração do Supabase](CONFIGURACAO_SUPABASE.md#7-whatsapp-deploy-e-cuidados).
-- [ ] Revisar permissões das quatro contas, arquivar registros de teste e confirmar o job `hope-expiration-hourly` no Supabase Cron.
+- [ ] Hopiou manual validado com um evento de teste: referência aceita por uma conta com `presencas`, contador aumenta uma vez e o app mostra a confirmação. Use o roteiro de [configuração do Supabase](CONFIGURACAO_SUPABASE.md#7-whatsapp-deploy-e-cuidados).
+- [ ] Revisar permissões das contas da equipe, arquivar registros de teste e confirmar o job `hope-expiration-hourly` no Supabase Cron.
 - [ ] API Node 22 e painel publicados em HTTPS; URL da API, origem permitida e redirecionamento `/recuperar` conferidos. Testar recuperação pelo painel público antes de liberar acesso remoto aos demais administradores.
 - [ ] Para o piloto sem lojas, seguir [PWA na bio](PILOTO_PWA.md). Instalar em um Android e um iPhone, testar o Hopiou manual, avisos e lembretes em segundo plano; só então divulgar o link. A automação oficial do WhatsApp pode ficar para depois.
 

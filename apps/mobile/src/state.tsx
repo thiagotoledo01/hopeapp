@@ -9,7 +9,15 @@ import { supabaseLogout, supabaseMode, supabasePassword, supabaseRecover, supaba
 
 function palette(isDark: boolean) {
   const t = isDark ? tokens.dark : tokens.light;
-  return { purple:brand.purple,sky:brand.cyan,lime:brand.lime,gold:brand.amber,green:t.success,red:t.danger, dark: isDark, bg: isDark ? '#12121B' : '#F9FAFC', surface: isDark ? '#1C1928' : t.surface, line: isDark ? '#393247' : '#E4E5EE', text: isDark ? t.text : '#182033', muted: isDark ? t.muted : '#545D70', accent: isDark ? t.primary : '#6B29C4', onAccent:t.onPrimary, soft: isDark ? t.soft : '#F1E9FC' };
+  return {
+    purple: brand.purple, sky: brand.cyan, lime: brand.lime, gold: brand.amber, green: t.success, red: t.danger, dark: isDark,
+    // Fundo creme quente (claro) e roxo-noite profundo (escuro): mais marca, menos "app genérico".
+    bg: isDark ? '#0E0917' : '#FBF8F2', surface: isDark ? '#1A1326' : t.surface, line: isDark ? '#2F2542' : '#E9E2EE',
+    text: isDark ? t.text : '#1E1330', muted: isDark ? t.muted : '#5B5368', accent: isDark ? t.primary : '#5B21B6', onAccent: t.onPrimary,
+    soft: isDark ? t.soft : '#F3ECFB',
+    // Superfícies de destaque e sombra tingida de roxo.
+    deep: isDark ? '#241A36' : '#2A1250', onDeep: '#FFFFFF', onDeepMuted: '#D9CCEE', shadow: isDark ? '#000000' : '#2A1250',
+  };
 }
 const light = palette(false), dark = palette(true);
 export type Theme = ReturnType<typeof palette>;

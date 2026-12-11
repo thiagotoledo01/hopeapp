@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { APP_VERSION, currentRelease, hasUnseenRelease, releases } from '../src/releases';
 
@@ -13,4 +14,10 @@ test('o aviso aparece para quem não viu a versão e pode ser dispensado nesta v
   assert.equal(hasUnseenRelease(''), true);
   assert.equal(hasUnseenRelease('0.0.0'), true);
   assert.equal(hasUnseenRelease(APP_VERSION), false);
+});
+
+test('a tela inicial mantém o aviso visível de novidades', () => {
+  const home = readFileSync('app/(tabs)/index.tsx', 'utf8');
+  assert.match(home, /import \{ ReleaseNotice \} from '\.\.\/\.\.\/src\/release-notice'/);
+  assert.match(home, /<ReleaseNotice \/>/);
 });

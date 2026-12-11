@@ -7,6 +7,7 @@ import {
   type IncomingConfirmation, integrationSchema, type Integration, issueReference, matchesToken,
   modeSchema, parseMeta, referenceInput, simulatorAllowed, validSignature, type Mode,
 } from "./domain";
+import { ATTENDANTS_COLLECTION, ATTENDANTS_ID, nextAttendant } from "./attendants";
 
 export interface PresenceGuards {
   publicGuard: RequestHandler;
@@ -65,7 +66,7 @@ function readIntegration(value: unknown): (Integration & { modo: NonNullable<Int
   if (!mode.success) return null;
   const result = integrationSchema.safeParse(value === undefined && mode.data !== "oficial" ? {} : value);
   if (!result.success) return null;
-  if (result.data.ativo === false) return { modo: "manual" };
+  if (result.data.ativo === false) return { modo: "manual", ativo: false };
   if (result.data.modo === "manual") return { modo: "manual", numero: result.data.numero };
   if (mode.data === "manual") return { modo: "manual", numero: result.data.numero };
   if (result.data.modo && result.data.modo !== mode.data) return null;
@@ -117,6 +118,7 @@ export function presenceRouter(db: Firestore, guards: PresenceGuards): Router {
   const processed = db.collection(PROCESSED);
   const integrations = db.collection(INTEGRATIONS);
   const audit = db.collection(AUDIT);
+  const attendants = db.collection(ATTENDANTS_COLLECTION).doc(ATTENDANTS_ID);
 
   router.post("/presencas/iniciar", guards.publicGuard, async (req, res) => {
     const { codigo } = input(startInput, req.body);
@@ -131,8 +133,19 @@ export function presenceRouter(db: Firestore, guards: PresenceGuards): Router {
       if (!integration) {
         throw new ApiError(503, "integracao_indisponivel", "Integração de WhatsApp indisponível.");
       }
-      if (integration.modo === "manual" && !integration.numero) {
+      if (integration.ativo === false) {
         throw new ApiError(409, "confirmacao_manual", "Confirme a presença diretamente com a organização do evento.");
+      }
+      let manualPhone: string | undefined;
+      if (integration.modo === "manual") {
+        const turn = nextAttendant((await tx.get(attendants)).data(), integration.numero);
+        if (!turn) {
+          throw new ApiError(409, "confirmacao_manual", "Confirme a presença diretamente com a organização do evento.");
+        }
+        manualPhone = turn.numero;
+        if (turn.proximo !== undefined) {
+          tx.update(attendants, { proximo: turn.proximo, atualizadoEm: new Date(now).toISOString() });
+        }
       }
       if (integration.modo === "simulado" && !simulatorAllowed(process.env)) {
         throw new ApiError(503, "integracao_indisponivel", "Integração de WhatsApp indisponível.");
@@ -153,7 +166,7 @@ export function presenceRouter(db: Firestore, guards: PresenceGuards): Router {
       tx.create(sessionRef, session);
       const url = integration.modo === "simulado"
         ? `/api/v1${WEBHOOK}`
-        : clickToChat(integration.numero!, event.titulo, codigo, referencia);
+        : clickToChat(integration.modo === "manual" ? manualPhone! : integration.numero!, event.titulo, codigo, referencia);
       return { referencia, url, expiraEm: expiraEm.toDate().toISOString() };
     });
     res.set("Cache-Control", "no-store").status(201).json({ data });
@@ -179,14 +192,10 @@ export function presenceRouter(db: Firestore, guards: PresenceGuards): Router {
     const sessionRef = sessions.doc(digest(referencia));
     const auditRef = audit.doc();
     const result = await db.runTransaction(async (tx) => {
-      const event = readOwned((await tx.get(eventRef)).data(), uid);
+      const event = readEvent((await tx.get(eventRef)).data());
       const session = (await tx.get(sessionRef)).data() as Session | undefined;
-      if (!session || session.codigo !== codigo || session.administradorId !== uid || session.modo !== "manual") {
+      if (!session || session.codigo !== codigo || session.modo !== "manual") {
         throw new ApiError(404, "referencia_invalida", "Referência de confirmação indisponível.");
-      }
-      const integration = readIntegration((await tx.get(integrations.doc(uid))).data());
-      if (integration?.modo !== "manual" || !integration.numero) {
-        throw new ApiError(409, "evento_indisponivel", "Confirmação manual indisponível.");
       }
       const now = Date.now();
       if (session.expiraEm.toMillis() <= now) return { error: "expirado" } as const;
@@ -221,7 +230,7 @@ export function presenceRouter(db: Firestore, guards: PresenceGuards): Router {
     const auditRef = idempotencia ? audit.doc(digest(uid, "ajuste", idempotencia)) : audit.doc();
     const assinatura = digest(codigo, String(depois), motivo);
     const data = await db.runTransaction(async (tx) => {
-      const event = readOwned((await tx.get(eventRef)).data(), uid);
+      const event = readEvent((await tx.get(eventRef)).data());
       const existing = (await tx.get(auditRef)).data();
       if (existing) return repeatResult(existing, assinatura);
       if (event.limiteParticipantes != null && depois > event.limiteParticipantes) {
@@ -312,13 +321,6 @@ async function writeCount(tx: Transaction, eventRef: DocumentReference, publicRe
   const update = { quantidadeConfirmados: count };
   tx.update(eventRef, update);
   if (publication.exists) tx.update(publicRef, update);
-}
-
-function readOwned(value: unknown, uid: string): EventData {
-  if (!value || typeof value !== "object" || !("administradorId" in value) || value.administradorId !== uid) {
-    throw new ApiError(404, "evento_indisponivel", "Evento não encontrado.");
-  }
-  return readEvent(value);
 }
 
 function repeatResult(existing: FirebaseFirestore.DocumentData, assinatura: string) {

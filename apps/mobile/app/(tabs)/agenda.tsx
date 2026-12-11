@@ -1,11 +1,12 @@
 import { router } from '../../src/navigation';
 import { useEffect, useState } from 'react';
-import { Platform, Pressable, View, type ViewStyle } from 'react-native';
+import { Platform, Pressable, Text, View, type ViewStyle } from 'react-native';
 import { dateOf, displayDate, field, type Item } from '../../src/api';
 import { calendarCategories, calendarCategory, calendarColors, calendarFill, type CalendarCategory } from '../../src/calendar-colors';
 import { ContentRow, publicPath, rows, todayKey, useList } from '../../src/member';
 import { usePrefs } from '../../src/state';
-import { Action, Button, Card, Copy, Feedback, Screen } from '../../src/ui';
+import { Action, Button, Card, Copy, Feedback, Screen, SectionHeading } from '../../src/ui';
+import { memberTones } from '../../src/member-tones';
 
 const eventDay = (item: Item) => (field(item, 'data') || dateOf(item)).slice(0, 10);
 const noticeDay = (item: Item) => field(item, 'diaCalendario');
@@ -47,9 +48,9 @@ export default function Agenda() {
     const next = new Date(month.getFullYear(), month.getMonth() + amount, 1);
     setMonth(next); setDay(todayKey(next));
   }
-  return <Screen title="Agenda" subtitle="Toque em um dia para ver o que aconteceu ou está marcado." tone="lime">
-    <Card style={{ padding: 12 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}><Action icon="chevron-back" label="Mês anterior" onPress={() => move(-1)} /><Copy bold>{month.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })}</Copy><Action icon="chevron-forward" label="Próximo mês" onPress={() => move(1)} /></View>
+  return <Screen title="Agenda" subtitle="Toque em um dia para ver o que aconteceu ou está marcado." tone="lime" tabbed>
+    <Card style={{ padding: 14 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}><Action icon="chevron-back" label="Mês anterior" onPress={() => move(-1)} /><Text accessibilityRole="header" style={{ color: theme.text, fontSize: 22, fontWeight: '900', letterSpacing: -0.6, textTransform: 'capitalize' }}>{month.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })}</Text><Action icon="chevron-forward" label="Próximo mês" onPress={() => move(1)} /></View>
       <View style={{ flexDirection: 'row' }}>{['D', 'S', 'T', 'Q', 'Q', 'S', 'S'].map((d, i) => <View key={i} style={{ flex: 1, alignItems: 'center' }}><Copy muted size={12}>{d}</Copy></View>)}</View>
       {Array.from({ length: weeks }, (_, week) => <View key={week} style={{ flexDirection: 'row' }}>
         {Array.from({ length: 7 }, (_, cell) => {
@@ -62,7 +63,7 @@ export default function Agenda() {
           const today = key === todayKey();
           const blend = gradient ? (Platform.OS === 'web' ? { backgroundImage: gradient } : { experimental_backgroundImage: gradient }) as ViewStyle : undefined;
           return <Pressable key={cell} accessibilityRole="button" accessibilityLabel={[displayDate(key), today ? 'hoje' : '', ...(categories ?? [])].filter(Boolean).join(', ')} accessibilityState={{ selected }} onPress={() => setDay(key)} style={{ flex: 1, minHeight: 44, padding: 2 }}>
-            <View style={[{ flex: 1, justifyContent: 'center', alignItems: 'center', borderRadius: 11, borderWidth: 2, borderColor: selected ? theme.accent : 'transparent', backgroundColor: color ?? (selected || today ? theme.soft : 'transparent') }, blend]}>
+            <View style={[{ flex: 1, justifyContent: 'center', alignItems: 'center', borderRadius: 16, borderWidth: 2, borderColor: selected ? theme.accent : today ? theme.line : 'transparent', backgroundColor: color ?? (selected || today ? theme.soft : 'transparent') }, blend]}>
               <Copy size={15} bold={selected || today || !!color} color={color ? '#21132E' : selected || today ? theme.accent : undefined}>{n}</Copy>
             </View>
           </Pressable>;
@@ -75,13 +76,13 @@ export default function Agenda() {
       </View>
     </Card>
     {!!rows(pocket).length && <Button label="Hope Pocket deste dia" icon="layers-outline" tone="amber" onPress={() => router.push({ pathname: '/conteudo/[resource]', params: { resource: 'pocket', data: day } })} />}
-    <Copy bold size={19}>Eventos do dia</Copy><Copy muted>{displayDate(day)}</Copy>
+    <SectionHeading kicker={displayDate(day).toUpperCase()} title="Eventos do dia" dot={memberTones.lime.bright} />
     <Feedback loading={events.isPending || events.isFetchingNextPage} error={events.error} retry={() => void (events.isFetchNextPageError ? events.fetchNextPage() : events.refetch())} empty={!onDay.length ? 'Nenhum evento disponível para este dia.' : undefined} />
     {onDay.map((item) => <ContentRow key={item.id} item={item} resource="eventos" />)}
-    <Copy bold size={19}>Avisos do dia</Copy>
+    <SectionHeading title="Avisos do dia" dot={memberTones.amber.bright} />
     <Feedback loading={notices.isPending || notices.isFetchingNextPage} error={notices.error} retry={() => void (notices.isFetchNextPageError ? notices.fetchNextPage() : notices.refetch())} empty={!noticesOnDay.length ? 'Nenhum aviso publicado neste dia.' : undefined} />
     {noticesOnDay.map((item) => <ContentRow key={item.id} item={item} resource="avisos" />)}
-    {!!upcoming.length && <><Copy bold size={19}>Mais eventos do mês</Copy>{upcoming.map((item) => <ContentRow key={item.id} item={item} resource="eventos" />)}</>}
+    {!!upcoming.length && <><SectionHeading title="Mais eventos do mês" dot={memberTones.cyan.bright} />{upcoming.map((item) => <ContentRow key={item.id} item={item} resource="eventos" />)}</>}
     <Button label="Ver todos no Hopiou" icon="people-outline" onPress={() => router.push(publicPath('eventos'))} />
   </Screen>;
 }

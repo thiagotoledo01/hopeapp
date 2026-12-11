@@ -16,12 +16,15 @@ export function buildApp(db:Firestore,runtime?:Runtime){
   if(Number.isInteger(proxyHops)&&proxyHops>0&&proxyHops<=3) app.set('trust proxy',proxyHops);
   app.use(helmet({crossOriginEmbedderPolicy:false}));
   app.use((req,res,next)=>{
-    res.set('Cache-Control','no-store');
+    res.set({'Cache-Control':'no-store','X-Frame-Options':'DENY','Permissions-Policy':'camera=(), microphone=(), geolocation=()','Cross-Origin-Resource-Policy':'same-origin'});
     const origin=req.get('Origin');
     const config=(process.env.ADMIN_WEB_URL??'').split(',').map(v=>v.trim()).filter(Boolean);
     if(origin){
       let same=false;
-      try{same=new URL(origin).host===req.get('Host')&&new URL(origin).protocol==='https:';}catch{/* deny malformed origin */}
+      try{
+        const parsed=new URL(origin);
+        same=parsed.origin===origin&&parsed.host===req.get('Host')&&parsed.protocol==='https:';
+      }catch{/* deny malformed origin */}
       if(!config.includes(origin)&&!same) return next(new ApiError(403,'ORIGEM','Origem não autorizada.'));
       res.vary('Origin');
       res.set({'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Methods':'GET, POST, PUT, PATCH, DELETE, OPTIONS','Access-Control-Allow-Headers':'Authorization, Content-Type, X-Firebase-AppCheck','Access-Control-Max-Age':'600'});

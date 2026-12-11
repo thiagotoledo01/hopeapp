@@ -29,7 +29,7 @@ const paths:Record<string,unknown>={
   '/categorias':{get:endpoint('Categorias predefinidas')},
   '/liturgia':{get:endpoint('Liturgia disponível e autorizada',pub,undefined,[{name:'data',in:'query',schema:{type:'string',format:'date'}}])},
   '/evangelho':{get:endpoint('Evangelho disponível e autorizado',pub,undefined,[{name:'data',in:'query',schema:{type:'string',format:'date'}}])},
-  '/leituras-diarias':{get:endpoint('Leituras do calendário brasileiro com texto bíblico de domínio público',pub,undefined,[{name:'data',in:'query',schema:{type:'string',format:'date'}}])},
+  '/leituras-diarias':{get:endpoint('Liturgia completa publicada pela equipe; sem publicação, calendário brasileiro com texto bíblico de domínio público',pub,undefined,[{name:'data',in:'query',schema:{type:'string',format:'date'}}])},
   '/novenas-automaticas':{get:endpoint('Catálogo de roteiros devocionais do Hope, ordenado pela próxima festa')},
   '/sugestoes':{post:endpoint('Envia sugestão sem cadastro',pub,submission)},
   '/presencas/iniciar':{post:endpoint('Cria referência temporária',pub,z.object({codigo:z.string()}))},

@@ -11,5 +11,8 @@ export type DailyReadingDay = {
   data: string;
   titulo: string;
   cor: string;
+  origem?: 'equipe' | 'automatica';
   leituras: { tipo: string; rotulo: string; referencia: string; texto: string | null }[];
+  reflexao?: string;
+  fonte?: string;
 };
