@@ -29,7 +29,7 @@ export function SavedGospels() {
     params: { resource: 'liturgia', data: date },
   });
 
-  return <Screen title="Evangelhos salvos" subtitle="As palavras que você guardou para reler." tone="amber" tabbed>
+  return <Screen title="Evangelhos salvos" subtitle="As palavras que você guardou para reler." tone="amber" back>
     {!dates.length ? <Card>
       <Kicker>SUA COLEÇÃO</Kicker>
       <Copy bold size={21}>Nenhum evangelho salvo ainda</Copy>

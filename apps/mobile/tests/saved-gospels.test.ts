@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { gospelBookmark, savedGospelDates } from '../src/saved-gospels';
 
@@ -22,4 +23,12 @@ test('lista apenas evangelhos válidos, sem duplicatas e do mais recente ao mais
 test('sem evangelhos salvos a coleção fica vazia', () => {
   assert.deepEqual(savedGospelDates([]), []);
   assert.deepEqual(savedGospelDates(['evangelho:', 'outro:2026-12-11']), []);
+});
+
+test('a coleção fica no Mais e não na barra inferior', () => {
+  const more = readFileSync('app/(tabs)/mais.tsx', 'utf8');
+  assert.match(more, /Evangelhos salvos/);
+  assert.match(more, /router\.push\('\/salvos'\)/);
+  const layout = readFileSync('app/(tabs)/_layout.tsx', 'utf8');
+  assert.doesNotMatch(layout, /salvos/i);
 });

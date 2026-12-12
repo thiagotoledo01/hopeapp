@@ -3,9 +3,16 @@ import { version } from '../package.json';
 export const APP_VERSION = version;
 export const releases = [
   {
+    version: '1.0.5',
+    changes: [
+      'A coleção de evangelhos salvos agora fica em Mais → Evangelhos salvos.',
+      'A barra inferior voltou a ter cinco abas, com mais espaço para a navegação.',
+    ],
+  },
+  {
     version: '1.0.4',
     changes: [
-      'Nova aba Salvos: encontre os evangelhos marcados na Liturgia Diária.',
+      'Nova coleção Salvos: encontre os evangelhos marcados na Liturgia Diária.',
       'Abra um evangelho salvo para reler a liturgia completa daquele dia.',
     ],
   },
