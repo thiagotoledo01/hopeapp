@@ -3,6 +3,13 @@ import { version } from '../package.json';
 export const APP_VERSION = version;
 export const releases = [
   {
+    version: '1.0.4',
+    changes: [
+      'Nova aba Salvos: encontre os evangelhos marcados na Liturgia Diária.',
+      'Abra um evangelho salvo para reler a liturgia completa daquele dia.',
+    ],
+  },
+  {
     version: '1.0.3',
     changes: [
       'Nova identidade visual do app: mais cor, cartões ilustrados e navegação flutuante.',

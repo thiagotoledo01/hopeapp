@@ -7,6 +7,7 @@ import { ApiError, api, asPage, dateOf, descriptionOf, displayDate, field, text,
 import { calendarCategory, calendarColors, type CalendarCategory } from './calendar-colors';
 import { catalog, type PublicResource } from './catalog';
 import { readingDay, type DailyReadingDay } from './daily-sources';
+import { gospelBookmark } from './saved-gospels';
 import { eventReminderTime } from './event-reminder';
 import { cancelReminder, scheduleReminder } from './notifications';
 import { readPresence, writePresence, type DevicePresence } from './presence-store';
@@ -381,12 +382,15 @@ function Presence({ item }: { item: Item }) {
 export function todayKey(date = new Date()) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 }
-export function Daily() {
+export function Daily({ initialDate }: { initialDate?: string } = {}) {
   const { prefs, update } = usePrefs();
-  const [selectedDate, setSelectedDate] = useState<string>();
+  const today = readingDay();
+  const [selectedDate, setSelectedDate] = useState<string | undefined>(() => initialDate && initialDate < today ? initialDate : undefined);
   const [error, setError] = useState('');
   const [fontSize, setFontSize] = useState(17);
-  const today = readingDay();
+  useEffect(() => {
+    if (initialDate) setSelectedDate(initialDate < today ? initialDate : undefined);
+  }, [initialDate, today]);
   const date = selectedDate ?? today;
   const query = useQuery({
     queryKey: ['daily', 'leituras-diarias', date],
@@ -403,7 +407,7 @@ export function Daily() {
     if (next <= today) setSelectedDate(next === today ? undefined : next);
     setError('');
   };
-  const bookmark = `evangelho:${date}`;
+  const bookmark = gospelBookmark(date);
   const saved = prefs.saved.includes(bookmark);
   return <Screen title={catalog.liturgia[0]} subtitle={catalog.liturgia[1]} back>
     <Card style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
