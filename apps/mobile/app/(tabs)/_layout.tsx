@@ -15,15 +15,15 @@ const tabs: [string, string, IconName, IconName, MemberTone][] = [
 export default function MemberTabs() {
   const { theme } = usePrefs();
   const { bottom } = useSafeAreaInsets();
-  // Barra "pílula" flutuante, como o botão flutuante do site de referência.
+  // Barra em pílula, como no app oficial; o ícone ativo ganha o tom da marca.
   const floating: ViewStyle = {
     position: 'absolute', left: 14, right: 14, bottom: Math.max(bottom, 10) + 4, height: 66, paddingTop: 6, paddingBottom: 6, paddingHorizontal: 6,
-    borderRadius: 33, borderTopWidth: 1, borderWidth: 1, borderColor: theme.line, backgroundColor: theme.surface,
+    borderRadius: 33, borderWidth: 1, borderColor: theme.line, backgroundColor: theme.surface,
     ...(Platform.OS === 'web' ? ({ maxWidth: 560, marginHorizontal: 'auto' } as ViewStyle) : {}),
     ...lift(theme, 2),
   };
   return <Tabs screenListeners={({ navigation }) => ({ tabPress: () => { if (!navigation.isFocused()) releaseWebFocus(); } })} screenOptions={{ headerShown: false, tabBarActiveTintColor: theme.accent, tabBarInactiveTintColor: theme.muted, tabBarStyle: floating, tabBarLabelStyle: { fontSize: 11, fontWeight: '800', marginBottom: 2 }, sceneStyle: { backgroundColor: theme.bg } }}>
-    {tabs.map(([name, title, on, off, tone]) => <Tabs.Screen key={name} name={name} options={{ title, tabBarAccessibilityLabel:title, tabBarActiveTintColor: memberTones[tone][theme.dark ? 'dark' : 'light'], tabBarIcon: ({ focused, color }) => <View style={{ width: 52, height: 30, alignItems: 'center', justifyContent: 'center', borderRadius: 18, backgroundColor: focused ? `${memberTones[tone].bright}${theme.dark ? '38' : '5C'}` : 'transparent' }}>
+    {tabs.map(([name, title, on, off, tone]) => <Tabs.Screen key={name} name={name} options={{ title, tabBarAccessibilityLabel: title, tabBarActiveTintColor: memberTones[tone][theme.dark ? 'dark' : 'light'], tabBarIcon: ({ focused, color }) => <View style={{ width: 52, height: 30, alignItems: 'center', justifyContent: 'center', borderRadius: 18, backgroundColor: focused ? `${memberTones[tone].bright}${theme.dark ? '38' : '5C'}` : 'transparent' }}>
       {name === 'oracao' ? <RosaryIcon color={color} size={23} active={focused} /> : <Icon name={focused ? on : off} size={21} color={color} />}
     </View> }} />)}
   </Tabs>;

@@ -1,9 +1,10 @@
 import { useRef, useState } from 'react';
-import { Linking, Platform } from 'react-native';
+import { Linking, Platform, View } from 'react-native';
 import { indulgenceGuide, upcomingIndulgences } from '../src/indulgences';
+import { memberTones } from '../src/member-tones';
 import { cancelReminder, scheduleReminder } from '../src/notifications';
 import { usePrefs } from '../src/state';
-import { Button, Card, Copy, Kicker, Screen } from '../src/ui';
+import { Button, Card, Copy, DateBadge, Kicker, Screen, SectionHeading } from '../src/ui';
 
 const dateLabel = (date: Date) => date.toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' });
 type Occurrence = ReturnType<typeof upcomingIndulgences>[number];
@@ -51,7 +52,7 @@ export default function Indulgences() {
       setBusy('');
     }
   }
-  return <Screen title="Indulgências" subtitle="Datas e orientações para se preparar." back>
+  return <Screen title="Indulgências" subtitle="Datas e orientações para se preparar." back hero={{ kicker: 'FÉ E MISERICÓRDIA', icon: 'sparkles-outline', color: 'amber' }}>
     <Card>
       <Kicker>COMO SE PREPARAR</Kicker>
       <Copy>Para uma indulgência plenária, além da obra indicada, a Igreja pede estado de graça, desapego de todo pecado, confissão sacramental, comunhão eucarística e oração pelas intenções do Papa.</Copy>
@@ -59,7 +60,7 @@ export default function Indulgences() {
       <Button label="Consultar orientação da Igreja" icon="open-outline" variant="secondary" onPress={() => openSource('guide', indulgenceGuide)} />
       {status?.key === 'guide' && <Copy>{status.text}</Copy>}
     </Card>
-    <Copy size={21} bold>Próximas ocasiões</Copy>
+    <SectionHeading kicker="AGENDA DA MISERICÓRDIA" title="Próximas ocasiões" dot={memberTones.amber.bright} />
     <Copy muted>Seleção de datas recorrentes. Pode haver outras ocasiões na sua diocese ou paróquia.</Copy>
     {Platform.OS === 'web' && !prefs.notifications && <Copy muted>Ative os avisos em Configurações para agendar lembretes neste aparelho.</Copy>}
     {occasions.map(occasion => {
@@ -69,8 +70,13 @@ export default function Indulgences() {
         ? dateLabel(occasion.start)
         : `${occasion.start.getDate()} a ${dateLabel(occasion.end)}`;
       return <Card key={occasion.key}>
-        <Kicker>{range.toUpperCase()}</Kicker>
-        <Copy size={20} bold>{occasion.title}</Copy>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+          <DateBadge date={occasion.start} />
+          <View style={{ flex: 1, gap: 4 }}>
+            <Kicker>{range.toUpperCase()}</Kicker>
+            <Copy size={20} bold>{occasion.title}</Copy>
+          </View>
+        </View>
         {occasion.onlyDeceased && <Copy size={13} bold>Aplicável somente aos defuntos</Copy>}
         <Copy>{occasion.practice}</Copy>
         <Button label="Ver fonte" icon="open-outline" variant="secondary" onPress={() => openSource(occasion.key, occasion.source)} />

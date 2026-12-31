@@ -8,7 +8,8 @@ import { api, asPage, displayDate, field, text, type Item, type Page } from './a
 import { fields, initialValues, labelOf, noCreate, noDelete, noEdit, payload, type AdminResource, type Editable } from './admin-fields';
 import { useAdmin, usePrefs } from './state';
 import { todayKey } from './member';
-import { Button, Card, Chips, Copy, Feedback, Input, Kicker, logo, Row, Screen, type IconName } from './ui';
+import { Button, Card, Chips, Copy, Feedback, Input, Kicker, PageHero, logo, Row, Screen, type IconName } from './ui';
+import { memberTones } from './member-tones';
 
 export const adminResources: Record<AdminResource, [string, IconName, string]> = {
   avisos: ['Avisos', 'megaphone-outline', 'avisos'], eventos: ['Eventos', 'calendar-outline', 'eventos'],
@@ -88,15 +89,16 @@ function Overview({ admin }: { admin: NonNullable<ReturnType<typeof useAdmin>['a
     ['perguntas', 'Responder perguntas', false],
     ['notificacoes', 'Enviar notificação', true],
   ] as const).filter(([resource]) => allowed(admin, resource));
+  const indicatorTones = { eventos: 'purple', presencas: 'cyan', perguntas: 'lime', sugestoes: 'amber' } as const;
   return <>
-    <Card style={{ backgroundColor: '#352050', borderColor: '#583686' }}><Kicker color="#E5C9FC">VISÃO GERAL</Kicker><Copy color="#FFFFFF" size={22} bold>Gestão do Hope</Copy><Copy color="#E5C9FC">Acompanhe as áreas sob sua responsabilidade.</Copy></Card>
+    <PageHero title="Gestão do Hope" subtitle="Acompanhe as áreas sob sua responsabilidade." kicker="VISÃO GERAL" icon="shield-checkmark-outline" color="purple" dot={memberTones.amber.bright} />
     {indicators.map(([resource, label], i) => {
       const query = queries[i];
       const items = query?.data?.items ?? [];
       const count = resource === 'presencas' ? items.reduce((sum, item) => sum + (Number(item.quantidadeConfirmados) || 0), 0)
         : resource === 'eventos' ? items.filter((item) => Date.parse(field(item, 'inicioEm')) > Date.now()).length : items.length;
       const detail = query?.isPending ? 'Carregando…' : query?.error ? 'Indicador indisponível' : `${count}${query?.data?.nextCursor ? '+' : ''}${resource === 'presencas' ? ' presenças confirmadas' : ''}`;
-      return <Row key={resource} title={label} subtitle={detail} icon={adminResources[resource][1]} onPress={() => router.push(adminPath(resource))} />;
+      return <Row key={resource} title={label} subtitle={detail} icon={adminResources[resource][1]} tone={memberTones[indicatorTones[resource]].bright} onPress={() => router.push(adminPath(resource))} />;
     })}
     {!!actions.length && <><Copy size={20} bold>Ações rápidas</Copy>{actions.map(([resource, label, create]) => <Button key={resource} label={label} variant="secondary" icon={adminResources[resource][1]} onPress={() => router.push(adminPath(resource, create))} />)}</>}
   </>;

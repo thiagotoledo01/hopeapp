@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { usePrefs } from './state';
-import { Button, Card, Copy, Icon, Kicker } from './ui';
+import { Button, Card, Copy, Icon, Kicker, lift } from './ui';
 import { useNotificationSettings } from './use-notification-settings';
 
 type InstallEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }> };
@@ -32,8 +32,8 @@ export function InstallHint() {
       if ((await prompt.userChoice).outcome === 'accepted') setMode('just-installed');
     } catch { setExpanded(true); }
   };
-  return <View style={{ backgroundColor: theme.soft, borderRadius: 16 }}>
-    <Pressable accessibilityRole="button" accessibilityState={{ expanded }} onPress={() => setExpanded(value => !value)} style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, gap: 10, minHeight: 48 }}>
+  return <View style={[{ backgroundColor: theme.soft, borderRadius: 20, borderWidth: 1, borderColor: theme.line }, lift(theme)]}>
+    <Pressable accessibilityRole="button" accessibilityState={{ expanded }} onPress={() => setExpanded(value => !value)} style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, gap: 10, minHeight: 50 }}>
       <Icon name="download-outline" size={19} /><View style={{ flex: 1 }}><Copy size={14} bold>Como instalar o Hope</Copy></View><Icon name={expanded ? 'chevron-up' : 'chevron-down'} size={16} />
     </Pressable>
     {expanded && <View style={{ gap: 10, padding: 14, paddingTop: 0 }}>

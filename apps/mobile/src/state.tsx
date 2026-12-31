@@ -1,26 +1,15 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { brand, tokens } from '@hope/shared';
 import * as SecureStore from 'expo-secure-store';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { Platform } from 'react-native';
 import { api } from './api';
+import { brandPalette } from './brand-theme';
 import { nativeAuth } from './native';
 import { supabaseLogout, supabaseMode, supabasePassword, supabaseRecover, supabaseRefresh } from './supabase-auth';
 
-function palette(isDark: boolean) {
-  const t = isDark ? tokens.dark : tokens.light;
-  return {
-    purple: brand.purple, sky: brand.cyan, lime: brand.lime, gold: brand.amber, green: t.success, red: t.danger, dark: isDark,
-    // Fundo creme quente (claro) e roxo-noite profundo (escuro): mais marca, menos "app genérico".
-    bg: isDark ? '#0E0917' : '#FBF8F2', surface: isDark ? '#1A1326' : t.surface, line: isDark ? '#2F2542' : '#E9E2EE',
-    text: isDark ? t.text : '#1E1330', muted: isDark ? t.muted : '#5B5368', accent: isDark ? t.primary : '#5B21B6', onAccent: t.onPrimary,
-    soft: isDark ? t.soft : '#F3ECFB',
-    // Superfícies de destaque e sombra tingida de roxo.
-    deep: isDark ? '#241A36' : '#2A1250', onDeep: '#FFFFFF', onDeepMuted: '#D9CCEE', shadow: isDark ? '#000000' : '#2A1250',
-  };
-}
-const light = palette(false), dark = palette(true);
-export type Theme = ReturnType<typeof palette>;
+/* Base sóbria do app, com as cores da marca em detalhes. */
+const light = brandPalette(false), dark = brandPalette(true);
+export type Theme = ReturnType<typeof brandPalette>;
 type Mode = 'light' | 'dark';
 type Progress = { day: number; reminder?: string };
 type Prefs = { mode: Mode; notifications: boolean; pushIntroSeen: boolean; releaseSeen: string; novenas: Record<string, Progress>; read: string[]; saved: string[]; eventReminders: Record<string, string>; indulgenceReminders: Record<string, string> };

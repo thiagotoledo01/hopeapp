@@ -3,6 +3,16 @@ import { version } from '../package.json';
 export const APP_VERSION = version;
 export const releases = [
   {
+    version: '1.0.6',
+    changes: [
+      'Nova identidade visual mais sóbria: base em papel creme, cartões brancos, bordas finas, sombra suave e tipografia do sistema, com as cores da logo (ciano, violeta, verde e âmbar) em filetes, selos e cartões de destaque.',
+      'A aba Oração agora abre com um cabeçalho próprio em degradê, seguido de Nossa Senhora Aparecida e da Liturgia em destaque.',
+      'Novos cartões em degradê e selos de data dão vida ao Hope Pocket do dia, à Liturgia Diária, às ocasiões de indulgência e ao histórico de versões.',
+      'Avisos importantes ganharam selo, os cabeçalhos das seções ficaram mais marcantes e as listas receberam detalhes das cores da logo.',
+      'Conteúdo, navegação, funções e a experiência sem conta seguem iguais.',
+    ],
+  },
+  {
     version: '1.0.5',
     changes: [
       'A coleção de evangelhos salvos agora fica em Mais → Evangelhos salvos.',

@@ -6,7 +6,7 @@ import { memberTones } from './member-tones';
 import { router } from './navigation';
 import { gospelBookmark, savedGospelDates } from './saved-gospels';
 import { usePrefs } from './state';
-import { Action, Button, Card, Copy, Kicker, Screen, SectionHeading } from './ui';
+import { Action, Button, Card, Copy, DateBadge, Kicker, Screen, SectionHeading } from './ui';
 
 const liturgyPath = { pathname: '/conteudo/[resource]' as const, params: { resource: 'liturgia' } };
 
@@ -29,7 +29,7 @@ export function SavedGospels() {
     params: { resource: 'liturgia', data: date },
   });
 
-  return <Screen title="Evangelhos salvos" subtitle="As palavras que você guardou para reler." tone="amber" back>
+  return <Screen title="Evangelhos salvos" subtitle="As palavras que você guardou para reler." tone="amber" back hero={{ kicker: 'PALAVRAS GUARDADAS', icon: 'bookmark-outline', color: 'amber' }}>
     {!dates.length ? <Card>
       <Kicker>SUA COLEÇÃO</Kicker>
       <Copy bold size={21}>Nenhum evangelho salvo ainda</Copy>
@@ -41,9 +41,10 @@ export function SavedGospels() {
         const query = queries[index]!;
         const gospel = query.data?.leituras.find((reading) => reading.tipo === 'evangelho' && reading.texto);
         return <Card key={date}>
-          <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12 }}>
+            <DateBadge date={new Date(`${date}T12:00:00`)} size="sm" />
             <View style={{ flex: 1, gap: 5 }}>
-              <Kicker>EVANGELHO · {displayDate(date).toUpperCase()}</Kicker>
+              <Kicker>EVANGELHO</Kicker>
               <Copy bold size={20}>{gospel?.referencia ?? query.data?.titulo ?? 'Liturgia Diária'}</Copy>
             </View>
             <Action icon="trash-outline" label={`Remover evangelho de ${displayDate(date)}`} onPress={() => remove(date)} />

@@ -1,14 +1,35 @@
 import { router } from '../../src/navigation';
 import { useEffect, useState } from 'react';
-import { Platform, Pressable, Text, View, type ViewStyle } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native';
 import { dateOf, displayDate, field, type Item } from '../../src/api';
 import { calendarCategories, calendarCategory, calendarColors, calendarFill, type CalendarCategory } from '../../src/calendar-colors';
 import { ContentRow, publicPath, rows, todayKey, useList } from '../../src/member';
 import { usePrefs } from '../../src/state';
-import { Action, Button, Card, Copy, Feedback, Screen, SectionHeading } from '../../src/ui';
+import { Action, Button, Card, Copy, DateBadge, Feedback, Kicker, Pill, Screen, SectionHeading, gradient, lift, radius, tilePalettes } from '../../src/ui';
 import { memberTones } from '../../src/member-tones';
 
 const eventDay = (item: Item) => (field(item, 'data') || dateOf(item)).slice(0, 10);
+
+function PocketOfDay({ day, onPress }: { day: string; onPress: () => void }) {
+  const { theme } = usePrefs();
+  const [from, to] = tilePalettes.amber;
+  const date = new Date(`${day}T12:00:00`);
+  return <Pressable accessibilityRole="button" accessibilityLabel={`Abrir Hope Pocket deste dia, ${displayDate(day)}`} onPress={onPress}
+    style={({ pressed }) => [styles.pocketCard, { backgroundColor: from }, gradient(from, to), lift(theme, 2), pressed && { opacity: 0.95, transform: [{ scale: 0.985 }] }]}>
+    <View pointerEvents="none" aria-hidden style={styles.pocketGlow} />
+    <View pointerEvents="none" aria-hidden style={styles.pocketGlowCool} />
+    <View pointerEvents="none" aria-hidden style={styles.pocketHairline} />
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+      <DateBadge date={date} />
+      <View style={{ flex: 1, gap: 4 }}>
+        <Kicker color="#FFF2D6">RESUMO DO DIA</Kicker>
+        <Text style={{ color: '#FFFFFF', fontSize: 21, lineHeight: 24, fontWeight: '900', letterSpacing: -0.5 }}>Hope Pocket deste dia</Text>
+      </View>
+    </View>
+    <Copy size={14} color="#F8F2FF">Relembre o encontro, os temas e os recados principais.</Copy>
+    <Pill label="Abrir Hope Pocket" />
+  </Pressable>;
+}
 const noticeDay = (item: Item) => field(item, 'diaCalendario');
 
 function useCalendarPages(list: ReturnType<typeof useList>) {
@@ -75,7 +96,7 @@ export default function Agenda() {
         </View>)}
       </View>
     </Card>
-    {!!rows(pocket).length && <Button label="Hope Pocket deste dia" icon="layers-outline" tone="amber" onPress={() => router.push({ pathname: '/conteudo/[resource]', params: { resource: 'pocket', data: day } })} />}
+    {!!rows(pocket).length && <PocketOfDay day={day} onPress={() => router.push({ pathname: '/conteudo/[resource]', params: { resource: 'pocket', data: day } })} />}
     <SectionHeading kicker={displayDate(day).toUpperCase()} title="Eventos do dia" dot={memberTones.lime.bright} />
     <Feedback loading={events.isPending || events.isFetchingNextPage} error={events.error} retry={() => void (events.isFetchNextPageError ? events.fetchNextPage() : events.refetch())} empty={!onDay.length ? 'Nenhum evento disponível para este dia.' : undefined} />
     {onDay.map((item) => <ContentRow key={item.id} item={item} resource="eventos" />)}
@@ -86,3 +107,10 @@ export default function Agenda() {
     <Button label="Ver todos no Hopiou" icon="people-outline" onPress={() => router.push(publicPath('eventos'))} />
   </Screen>;
 }
+
+const styles = StyleSheet.create({
+  pocketCard: { borderRadius: radius.tile, padding: 20, gap: 14, overflow: 'hidden' },
+  pocketGlow: { position: 'absolute', width: 190, height: 190, borderRadius: 95, backgroundColor: 'rgba(255, 227, 163, 0.22)', right: -66, top: -104 },
+  pocketGlowCool: { position: 'absolute', width: 160, height: 160, borderRadius: 80, backgroundColor: 'rgba(80, 205, 213, 0.12)', left: -72, bottom: -96 },
+  pocketHairline: { position: 'absolute', left: 18, right: 18, top: 0, height: 1, backgroundColor: 'rgba(255, 255, 255, 0.24)' },
+});

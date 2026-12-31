@@ -2,7 +2,7 @@ import { communityAnswer, eventCategories, prayerCategories, submission, questio
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from './navigation';
 import { useEffect, useRef, useState } from 'react';
-import { AppState, Image, Linking, Platform, Pressable, Share, View } from 'react-native';
+import { AppState, Image, Linking, Platform, Pressable, Share, Text, View } from 'react-native';
 import { ApiError, api, asPage, dateOf, descriptionOf, displayDate, field, text, titleOf, type Item, type Page } from './api';
 import { calendarCategory, calendarColors, type CalendarCategory } from './calendar-colors';
 import { catalog, type PublicResource } from './catalog';
@@ -13,7 +13,8 @@ import { cancelReminder, scheduleReminder } from './notifications';
 import { readPresence, writePresence, type DevicePresence } from './presence-store';
 import { usePrefs } from './state';
 import { fitImage } from './fit-images';
-import { Action, Button, Card, Chips, Copy, Feedback, FeatureTile, Icon, Input, Kicker, Row, Screen, type IconName, type TileColor } from './ui';
+import { Action, Button, Card, Chips, Copy, DateBadge, Feedback, FeatureTile, Icon, Input, Kicker, Row, Screen, gradient, lift, radius, type IconName, type TileColor } from './ui';
+import { memberTones } from './member-tones';
 
 export const publicPath = (resource: PublicResource, id?: string) => id ? { pathname: '/conteudo/[resource]/[id]' as const, params: { resource, id } } : { pathname: '/conteudo/[resource]' as const, params: { resource } };
 export const itemId = (resource: PublicResource, item: Item) => resource === 'eventos' || resource === 'hope-fit' ? field(item, 'codigo') || item.id : item.id;
@@ -37,6 +38,20 @@ function isCurrent(item:Item) {
 const noticeIcons: Record<CalendarCategory, IconName> = {
   Geral: 'megaphone-outline', Oração: 'book-outline', Evento: 'calendar-outline', Voluntariado: 'heart-outline', 'Hope Fit': 'fitness-outline',
 };
+const resourceTiles: Record<PublicResource, TileColor> = {
+  avisos: 'cyan', eventos: 'purple', perguntas: 'rose', sugestoes: 'amber', pocket: 'amber', oracoes: 'lime',
+  intencoes: 'amber', novenas: 'rose', galeria: 'cyan', 'hope-fit': 'lime', notificacoes: 'amber', liturgia: 'purple',
+};
+const resourceKickers: Record<PublicResource, string> = {
+  avisos: 'Mural do grupo', eventos: 'Encontros e celebrações', perguntas: 'Pergunte à equipe', sugestoes: 'Ideias para o Hope',
+  pocket: 'Memórias do Hope', oracoes: 'Vida de oração', intencoes: 'Rezemos juntos', novenas: 'Caminho de oração',
+  galeria: 'Nossa caminhada', 'hope-fit': 'Fé e cuidado', notificacoes: 'Avisos e lembretes', liturgia: 'Palavra de Deus',
+};
+function parseDay(value: string) {
+  if (!value) return undefined;
+  const date = new Date(value.length <= 10 ? `${value}T12:00:00` : value);
+  return Number.isNaN(date.valueOf()) ? undefined : date;
+}
 
 export function ContentRow({ resource, item }: { resource: PublicResource; item: Item }) {
   const { prefs, update } = usePrefs();
@@ -52,15 +67,26 @@ export function ContentRow({ resource, item }: { resource: PublicResource; item:
   };
   if (resource === 'avisos') {
     const category = calendarCategory('avisos', field(item, 'categoria'));
-    return <Row title={titleOf(item)} subtitle={descriptionOf(item)} meta={detail} icon={noticeIcons[category]} tone={calendarColors[category]} onPress={open} />;
+    const priority = field(item, 'prioridade');
+    const tag = item.fixado === true ? 'Fixado' : ['importante', 'urgente'].includes(priority) ? 'Importante' : undefined;
+    return <Row title={titleOf(item)} subtitle={descriptionOf(item)} meta={detail} icon={noticeIcons[category]} tone={calendarColors[category]} tag={tag} onPress={open} />;
   }
   if (resource === 'perguntas') {
     const total = (field(item, 'resposta') ? 1 : 0) + (Number(item.quantidadeRespostasComunidade) || 0);
     return <Row title={titleOf(item)} subtitle={`${total} ${total === 1 ? 'resposta' : 'respostas'}`} icon={icon} tone={tone} onPress={open} />;
   }
-  if ((image || fallback) && (['pocket', 'novenas', 'eventos', 'hope-fit'] as string[]).includes(resource)) return <Pressable accessibilityRole="button" onPress={open}>
-    <Card style={{ padding: 0, overflow: 'hidden' }}><Image source={image ? { uri: image } : fallback!} accessibilityIgnoresInvertColors style={{ height: 190, width: '100%' }} /><View style={{ paddingHorizontal: 18, paddingBottom: 18, gap: 5 }}><Kicker>{activity || field(item, 'categoria') || title}</Kicker><Copy size={21} bold>{titleOf(item)}</Copy><Copy size={13} muted>{detail || descriptionOf(item)}</Copy></View></Card>
-  </Pressable>;
+  if ((image || fallback) && (['pocket', 'novenas', 'eventos', 'hope-fit'] as string[]).includes(resource)) {
+    const date = parseDay(field(item, 'data') || dateOf(item));
+    return <Pressable accessibilityRole="button" onPress={open}>
+      <Card style={{ padding: 0, overflow: 'hidden' }}>
+        <View>
+          <Image source={image ? { uri: image } : fallback!} accessibilityIgnoresInvertColors style={{ height: 190, width: '100%' }} />
+          {!!date && <View style={{ position: 'absolute', top: 14, left: 14 }}><DateBadge date={date} size="sm" /></View>}
+        </View>
+        <View style={{ paddingHorizontal: 18, paddingTop: 14, paddingBottom: 18, gap: 5 }}><Kicker>{activity || field(item, 'categoria') || title}</Kicker><Copy size={21} bold>{titleOf(item)}</Copy><Copy size={13} muted>{detail || descriptionOf(item)}</Copy></View>
+      </Card>
+    </Pressable>;
+  }
   const feast = resource === 'novenas' && field(item, 'festa');
   const subtitle = feast ? `Próxima festa: ${displayDate(feast)}` : detail || descriptionOf(item).slice(0, 120) || field(item, 'categoria', 'status');
   return <Row title={titleOf(item)} subtitle={resource === 'notificacoes' && !prefs.read.includes(id) ? ['Nova', subtitle].filter(Boolean).join(' · ') : [activity, subtitle].filter(Boolean).join(' · ')} icon={icon} tone={tone} onPress={open} />;
@@ -101,7 +127,7 @@ export function ResourceList({ resource, embedded = false, pocketDay }: { resour
     if (selected === 'Minhas') return !!prefs.novenas[item.id];
     return field(item, resource === 'hope-fit' ? 'atividade' : 'categoria') === selected;
   });
-  const [title, subtitle] = catalog[resource];
+  const [title, subtitle, icon] = catalog[resource];
   const empty = pocketDay ? 'Nenhum resumo publicado para esta data.' :
     resource === 'hope-fit' && selected !== 'Todos' ? `Nenhuma atividade publicada em ${selected}.` : 'Nenhum conteúdo disponível nesta seleção.';
   const content = <>
@@ -125,7 +151,7 @@ export function ResourceList({ resource, embedded = false, pocketDay }: { resour
     })}
     {list.hasNextPage && <Button label="Carregar mais" variant="secondary" busy={list.isFetchingNextPage} onPress={() => void list.fetchNextPage()} />}
   </>;
-  return embedded ? content : <Screen title={title} subtitle={pocketDay ? `Resumos de ${displayDate(pocketDay)}` : subtitle} back hideNotifications={resource === 'notificacoes'}>{content}</Screen>;
+  return embedded ? content : <Screen title={title} subtitle={pocketDay ? `Resumos de ${displayDate(pocketDay)}` : subtitle} back hideNotifications={resource === 'notificacoes'} hero={{ kicker: resourceKickers[resource], icon, color: resourceTiles[resource] }}>{content}</Screen>;
 }
 
 function Submission(props: { resource: 'perguntas' | 'sugestoes' } | { resource: 'resposta'; questionId: string }) {
@@ -161,6 +187,7 @@ function Submission(props: { resource: 'perguntas' | 'sugestoes' } | { resource:
 
 export function ResourceDetail({ resource, id }: { resource: PublicResource; id: string }) {
   const client = useQueryClient();
+  const { theme } = usePrefs();
   const found = client.getQueriesData<{ pages: Page[] }>({ queryKey: ['public', resource] }).flatMap(([, data]) => data?.pages.flatMap((p) => p.items) ?? []).find((i) => itemId(resource, i) === id);
   const query = useQuery({
     queryKey: ['public-detail', resource, id],
@@ -173,6 +200,11 @@ export function ResourceDetail({ resource, id }: { resource: PublicResource; id:
   const localImage = resource === 'hope-fit' && item ? fitImage(field(item, 'atividade')) : undefined;
   const image = remoteImage || localImage;
   const event = resource === 'eventos' || resource === 'hope-fit';
+  const mediaDate = item ? parseDay(field(item, 'data') || dateOf(item)) : undefined;
+  const media = item && image ? <View style={[{ borderRadius: 20, overflow: 'hidden' }, lift(theme, 2)]}>
+    <Image source={remoteImage ? { uri: remoteImage } : localImage} accessibilityIgnoresInvertColors style={{ height: 220, width: '100%' }} resizeMode="cover" />
+    {!!mediaDate && <View style={{ position: 'absolute', top: 14, left: 14 }}><DateBadge date={mediaDate} /></View>}
+  </View> : null;
   function open(url: string) {
     if (!/^https:\/\//i.test(url)) return;
     void Linking.openURL(url).catch(() => setLinkError('Não foi possível abrir o link.'));
@@ -180,7 +212,7 @@ export function ResourceDetail({ resource, id }: { resource: PublicResource; id:
   return <Screen title={item ? titleOf(item) : catalog[resource][0]} back>
     <Feedback loading={query.isPending} error={query.error} retry={() => void query.refetch()} />
     {item && <>
-      {!event && !!image && <Image source={remoteImage ? { uri: remoteImage } : localImage} style={{ height: 220, borderRadius: 18 }} resizeMode="cover" />}
+      {!event && media}
       {resource !== 'galeria' && <Card>
         <Kicker>{event ? field(item, 'atividade', 'categoria') || catalog[resource][0] : field(item, 'categoria') || catalog[resource][0]}</Kicker>
         {!!dateOf(item) && <Copy bold>{[displayDate(field(item, 'data') || dateOf(item)), field(item, 'horario'), field(item, 'local')].filter(Boolean).join(' · ')}</Copy>}
@@ -196,7 +228,7 @@ export function ResourceDetail({ resource, id }: { resource: PublicResource; id:
         <Submission resource="resposta" questionId={id} />
       </>}
       {event && item.status === 'publicado' && <EventReminder item={item} />}
-      {event && !!image && <Image source={remoteImage ? { uri: remoteImage } : localImage} style={{ height: 220, borderRadius: 18 }} resizeMode="cover" />}
+      {event && media}
       {event && !!descriptionOf(item) && <Card><Copy>{descriptionOf(item)}</Copy></Card>}
       {resource === 'pocket' && <PocketDetails item={item} />}
       {resource === 'novenas' && <Novena item={item} />}
@@ -382,8 +414,18 @@ function Presence({ item }: { item: Item }) {
 export function todayKey(date = new Date()) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 }
+const liturgicalSwatches: Record<string, string> = {
+  branco: '#FFFFFF', vermelho: '#E85D5D', verde: '#7BC96F', roxo: '#B596F7', rosa: '#F3A6C8', preto: '#3A3442',
+};
+function readingLook(tipo: string): { tone: (typeof memberTones)[keyof typeof memberTones]; icon: IconName } {
+  if (tipo === 'salmo') return { tone: memberTones.cyan, icon: 'musical-notes-outline' };
+  if (tipo === 'segunda') return { tone: memberTones.lime, icon: 'library-outline' };
+  if (tipo === 'evangelho') return { tone: memberTones.amber, icon: 'sparkles-outline' };
+  return { tone: memberTones.purple, icon: 'book-outline' };
+}
+
 export function Daily({ initialDate }: { initialDate?: string } = {}) {
-  const { prefs, update } = usePrefs();
+  const { prefs, update, theme } = usePrefs();
   const today = readingDay();
   const [selectedDate, setSelectedDate] = useState<string | undefined>(() => initialDate && initialDate < today ? initialDate : undefined);
   const [error, setError] = useState('');
@@ -409,7 +451,8 @@ export function Daily({ initialDate }: { initialDate?: string } = {}) {
   };
   const bookmark = gospelBookmark(date);
   const saved = prefs.saved.includes(bookmark);
-  return <Screen title={catalog.liturgia[0]} subtitle={catalog.liturgia[1]} back>
+  const swatch = query.data?.cor ? liturgicalSwatches[query.data.cor.toLowerCase()] : undefined;
+  return <Screen title={catalog.liturgia[0]} subtitle={catalog.liturgia[1]} back hero={{ kicker: 'PALAVRA DE DEUS', icon: 'book-outline', color: 'purple' }}>
     <Card style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
       <Action icon="chevron-back" label="Dia anterior" onPress={() => move(-1)} />
       <Copy bold>{date === today ? 'Hoje · ' : ''}{displayDate(date)}</Copy>
@@ -417,15 +460,21 @@ export function Daily({ initialDate }: { initialDate?: string } = {}) {
     </Card>
     <Feedback loading={query.isPending} error={query.error} retry={() => void query.refetch()} empty={!readings.length ? 'Nenhuma leitura disponível para esta data.' : undefined} />
     {!!query.data && !!readings.length && <>
-      <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#3D2461', borderColor: '#513474' }}>
+      <View style={[{ borderRadius: radius.tile, padding: 18, flexDirection: 'row', alignItems: 'center', gap: 14, overflow: 'hidden', backgroundColor: '#321865' }, gradient('#3E1E86', '#1D0C42'), lift(theme, 2)]}>
+        <View pointerEvents="none" aria-hidden style={{ position: 'absolute', width: 170, height: 170, borderRadius: 85, backgroundColor: 'rgba(246, 182, 79, 0.17)', right: -58, top: -96 }} />
+        <View pointerEvents="none" aria-hidden style={{ position: 'absolute', width: 150, height: 150, borderRadius: 75, backgroundColor: 'rgba(80, 205, 213, 0.12)', left: -70, bottom: -92 }} />
+        <View pointerEvents="none" aria-hidden style={{ position: 'absolute', left: 18, right: 18, top: 0, height: 1, backgroundColor: 'rgba(255, 255, 255, 0.22)' }} />
         <View style={{ flex: 1, gap: 5 }}>
-          {!!query.data.cor && <Kicker color="#F4D8FF">{query.data.cor.toUpperCase()}</Kicker>}
-          <Copy size={22} color="#FFF" bold>{query.data.titulo}</Copy>
+          {!!query.data.cor && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <View aria-hidden style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: swatch ?? '#FFD08A', borderWidth: 1, borderColor: 'rgba(255, 255, 255, 0.35)' }} />
+            <Kicker color="#FFF2D6">{query.data.cor.toUpperCase()}</Kicker>
+          </View>}
+          <Text style={{ color: '#FFFFFF', fontSize: 22, lineHeight: 26, fontWeight: '900', letterSpacing: -0.5 }}>{query.data.titulo}</Text>
         </View>
-        <View style={{ borderRadius: 20, backgroundColor: '#FFFFFF18', padding: 11 }}>
+        <View aria-hidden style={{ borderRadius: 18, backgroundColor: 'rgba(255, 255, 255, 0.12)', borderWidth: 1, borderColor: 'rgba(255, 255, 255, 0.18)', padding: 11 }}>
           <Icon name="flame-outline" color="#FFCE90" size={29} />
         </View>
-      </Card>
+      </View>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
         <View style={{ flex: 1, minWidth: 150 }}>
           <Copy size={13} muted>{fromTeam ? 'Conteúdo litúrgico preparado pela equipe Hope.' : 'Texto bíblico: Bíblia Portuguesa Mundial, domínio público. Não é a tradução oficial do lecionário da CNBB.'}</Copy>
@@ -435,18 +484,36 @@ export function Daily({ initialDate }: { initialDate?: string } = {}) {
           <Action icon="add" label="Aumentar texto" disabled={fontSize >= 28} onPress={() => setFontSize(n => n + 1)} />
         </View>
       </View>
-      {readings.map((reading, index) => <Card key={`${reading.referencia}:${index}`}>
-        <Kicker>{reading.rotulo.toUpperCase()}</Kicker>
-        <Copy size={20} bold>{reading.referencia}</Copy>
-        {reading.tipo === 'salmo' && !fromTeam && !reading.referencia.includes(',') && <Copy size={13} muted>Salmo bíblico completo, sem o refrão litúrgico.</Copy>}
-        {reading.texto ? <Copy size={fontSize}>{reading.texto}</Copy> : <Copy muted>{fromTeam ? 'O texto desta leitura não foi informado.' : 'O texto desta referência não está disponível nesta edição.'}</Copy>}
-        {reading === gospel && <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
-          <Action icon={saved ? 'bookmark' : 'bookmark-outline'} label={saved ? 'Remover favorito' : 'Salvar evangelho'} onPress={() => update((p) => ({ ...p, saved: saved ? p.saved.filter((s) => s !== bookmark) : [...p.saved, bookmark] }))} />
-          {Platform.OS !== 'web' && <Action icon="share-social-outline" label="Compartilhar leitura" onPress={() => void Share.share({ message: `${gospel.referencia}\n\n${gospel.texto}\n\n${fromTeam ? 'Liturgia Diária — Hope' : 'Bíblia Portuguesa Mundial'}` }).catch(() => setError('Não foi possível compartilhar.'))} />}
-        </View>}
-      </Card>)}
+      {readings.map((reading, index) => {
+        const look = readingLook(reading.tipo);
+        const ink = look.tone[theme.dark ? 'dark' : 'light'];
+        const isGospel = reading === gospel;
+        return <Card key={`${reading.referencia}:${index}`} style={isGospel ? { backgroundColor: theme.dark ? '#241B12' : '#FFF9EF', borderColor: theme.dark ? '#5C4523' : '#F0D7AB' } : undefined}>
+          {isGospel && <View pointerEvents="none" aria-hidden style={{ position: 'absolute', top: 0, left: 18, right: 18, height: 2, borderRadius: 1, backgroundColor: memberTones.amber.bright }} />}
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 11 }}>
+            <View aria-hidden style={{ width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: `${look.tone.bright}${theme.dark ? '30' : '45'}`, borderWidth: 1, borderColor: `${look.tone.bright}66` }}>
+              <Icon name={look.icon} color={ink} size={21} />
+            </View>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Kicker color={ink}>{reading.rotulo.toUpperCase()}</Kicker>
+              <Copy size={20} bold>{reading.referencia}</Copy>
+            </View>
+          </View>
+          {reading.tipo === 'salmo' && !fromTeam && !reading.referencia.includes(',') && <Copy size={13} muted>Salmo bíblico completo, sem o refrão litúrgico.</Copy>}
+          {reading.texto ? <Copy size={fontSize}>{reading.texto}</Copy> : <Copy muted>{fromTeam ? 'O texto desta leitura não foi informado.' : 'O texto desta referência não está disponível nesta edição.'}</Copy>}
+          {isGospel && <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+            <Action icon={saved ? 'bookmark' : 'bookmark-outline'} label={saved ? 'Remover favorito' : 'Salvar evangelho'} onPress={() => update((p) => ({ ...p, saved: saved ? p.saved.filter((s) => s !== bookmark) : [...p.saved, bookmark] }))} />
+            {Platform.OS !== 'web' && <Action icon="share-social-outline" label="Compartilhar leitura" onPress={() => void Share.share({ message: `${gospel.referencia}\n\n${gospel.texto}\n\n${fromTeam ? 'Liturgia Diária — Hope' : 'Bíblia Portuguesa Mundial'}` }).catch(() => setError('Não foi possível compartilhar.'))} />}
+          </View>}
+        </Card>;
+      })}
       {!!query.data.reflexao && <Card>
-        <Kicker>REFLEXÃO</Kicker>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 11 }}>
+          <View aria-hidden style={{ width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: `${memberTones.amber.bright}${theme.dark ? '30' : '45'}`, borderWidth: 1, borderColor: `${memberTones.amber.bright}66` }}>
+            <Icon name="heart-outline" color={memberTones.amber[theme.dark ? 'dark' : 'light']} size={21} />
+          </View>
+          <Kicker color={memberTones.amber[theme.dark ? 'dark' : 'light']}>REFLEXÃO</Kicker>
+        </View>
         <Copy size={fontSize}>{query.data.reflexao}</Copy>
       </Card>}
       {!!query.data.fonte && <Copy size={12} muted>Fonte: {query.data.fonte}</Copy>}

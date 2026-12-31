@@ -9,10 +9,7 @@ const colors: MemberTone[] = ['cyan', 'purple', 'lime', 'amber'];
 
 export default function Credits() {
   const { theme } = usePrefs();
-  return <Screen title="Créditos do app" subtitle="Quem contribuiu para a criação do Hope App." back tone="amber">
-    <View aria-hidden style={{ flexDirection: 'row', gap: 5 }}>
-      {colors.map(color => <View key={color} style={{ height: 5, flex: 1, borderRadius: 3, backgroundColor: memberTones[color].bright }} />)}
-    </View>
+  return <Screen title="Créditos do app" subtitle="Quem contribuiu para a criação do Hope App." back tone="amber" hero={{ kicker: 'FEITO EM COMUNIDADE', icon: 'heart-outline', color: 'amber' }}>
     <Card>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <Icon name="bulb-outline" color={memberTones.amber[theme.dark ? 'dark' : 'light']} size={20} />

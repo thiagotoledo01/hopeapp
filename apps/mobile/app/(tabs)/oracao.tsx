@@ -5,7 +5,7 @@ import { MarianCard } from '../../src/word-card';
 import { memberTones } from '../../src/member-tones';
 
 export default function Prayer() {
-  return <Screen title="Oração" subtitle="Reserve um momento para Deus." tone="purple" tabbed>
+  return <Screen title="Oração" subtitle="Reserve um momento para Deus." tone="purple" tabbed hero={{ kicker: 'PAUSA PARA REZAR', icon: 'heart-outline', color: 'purple' }}>
     <MarianCard />
     <Reveal delay={80}>
       <TileGrid><ResourceTile resource="liturgia" color="purple" tall kicker="TODOS OS DIAS" cta="Ler a liturgia" /></TileGrid>
