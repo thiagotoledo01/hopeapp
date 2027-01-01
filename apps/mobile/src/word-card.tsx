@@ -9,7 +9,7 @@ const vitral = require('../assets/vitral-palavra-do-dia.webp');
 export function WordCard() {
   return <Pressable accessibilityRole="button" accessibilityLabel="Palavra do dia. Abrir Liturgia Diária" onPress={() => router.push(publicPath('liturgia'))}
     style={({ pressed }) => [styles.wordCard, pressed && { opacity: 0.95, transform: [{ scale: 0.985 }] }]}>
-    <Image accessibilityIgnoresInvertColors source={vitral} accessible={false} resizeMode="contain" style={StyleSheet.absoluteFill} />
+    <Image accessibilityIgnoresInvertColors source={vitral} accessible={false} resizeMode="contain" style={styles.vitral} />
     <View style={styles.wordContent}>
       <Text style={styles.wordKicker}>ORAÇÃO DIÁRIA</Text>
       <Text style={styles.wordTitle}>Palavra do dia</Text>
@@ -38,6 +38,7 @@ export function MarianCard() {
 
 const styles = StyleSheet.create({
   wordCard: { width: '96%', aspectRatio: 676 / 1056, alignSelf: 'center' },
+  vitral: { width: '100%', height: '100%' },
   wordContent: { position: 'absolute', left: 0, right: 0, bottom: '4.2%', alignItems: 'center', paddingHorizontal: 16 },
   wordKicker: { color: '#FBECC0', fontFamily: fonts.sans, fontSize: 11, lineHeight: 16.5, letterSpacing: 3.74, marginBottom: 6, textAlign: 'center' },
   wordTitle: { color: '#FFFFFF', fontFamily: fonts.serif, fontWeight: '700', fontSize: 35, lineHeight: 35, marginBottom: 8, textAlign: 'center' },
