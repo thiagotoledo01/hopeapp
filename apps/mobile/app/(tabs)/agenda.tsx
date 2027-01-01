@@ -1,33 +1,29 @@
 import { router } from '../../src/navigation';
+import { Arrow } from '../../src/arrow';
 import { useEffect, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native';
 import { dateOf, displayDate, field, type Item } from '../../src/api';
 import { calendarCategories, calendarCategory, calendarColors, calendarFill, type CalendarCategory } from '../../src/calendar-colors';
 import { ContentRow, publicPath, rows, todayKey, useList } from '../../src/member';
 import { usePrefs } from '../../src/state';
-import { Action, Button, Card, Copy, DateBadge, Feedback, Kicker, Pill, Screen, SectionHeading, gradient, lift, radius, tilePalettes } from '../../src/ui';
-import { memberTones } from '../../src/member-tones';
+import { Action, Button, Card, Copy, Feedback, Screen, SectionHeading, fonts, goldGradient, lift } from '../../src/ui';
 
 const eventDay = (item: Item) => (field(item, 'data') || dateOf(item)).slice(0, 10);
 
+const longDay = (day: string) => {
+  const date = new Date(`${day}T12:00:00`);
+  return Number.isNaN(date.valueOf()) ? day : date.toLocaleDateString('pt-BR', { day: 'numeric', month: 'long' });
+};
+
 function PocketOfDay({ day, onPress }: { day: string; onPress: () => void }) {
   const { theme } = usePrefs();
-  const [from, to] = tilePalettes.amber;
-  const date = new Date(`${day}T12:00:00`);
   return <Pressable accessibilityRole="button" accessibilityLabel={`Abrir Hope Pocket deste dia, ${displayDate(day)}`} onPress={onPress}
-    style={({ pressed }) => [styles.pocketCard, { backgroundColor: from }, gradient(from, to), lift(theme, 2), pressed && { opacity: 0.95, transform: [{ scale: 0.985 }] }]}>
-    <View pointerEvents="none" aria-hidden style={styles.pocketGlow} />
-    <View pointerEvents="none" aria-hidden style={styles.pocketGlowCool} />
-    <View pointerEvents="none" aria-hidden style={styles.pocketHairline} />
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-      <DateBadge date={date} />
-      <View style={{ flex: 1, gap: 4 }}>
-        <Kicker color="#FFF2D6">RESUMO DO DIA</Kicker>
-        <Text style={{ color: '#FFFFFF', fontSize: 21, lineHeight: 24, fontWeight: '900', letterSpacing: -0.5 }}>Hope Pocket deste dia</Text>
-      </View>
+    style={({ pressed }) => [styles.pocketCard, goldGradient(), lift(theme), pressed && { opacity: 0.95, transform: [{ scale: 0.985 }] }]}>
+    <View style={{ flex: 1 }}>
+      <Text style={{ color: theme.onGold, fontSize: 24, lineHeight: 30, fontFamily: fonts.serif, fontWeight: '600' }}>Hope Pocket deste dia</Text>
+      <Copy size={13} color={theme.onGold}>Relembre o encontro, os temas e os recados</Copy>
     </View>
-    <Copy size={14} color="#F8F2FF">Relembre o encontro, os temas e os recados principais.</Copy>
-    <Pill label="Abrir Hope Pocket" />
+    <Arrow color={theme.onGold} />
   </Pressable>;
 }
 const noticeDay = (item: Item) => field(item, 'diaCalendario');
@@ -65,52 +61,65 @@ export default function Agenda() {
   for (const item of noticeItems) mark(noticeDay(item), calendarCategory('avisos', field(item, 'categoria')));
   const upcoming = items.filter((i) => eventDay(i).startsWith(monthKey) && eventDay(i) !== day).sort((a, b) => dateOf(a).localeCompare(dateOf(b)));
   const weeks = Math.ceil((month.getDay() + days) / 7);
+  const monthLabel = month.toLocaleDateString('pt-BR', { month: 'long' }).replace(/^./, (c) => c.toUpperCase());
   function move(amount: number) {
     const next = new Date(month.getFullYear(), month.getMonth() + amount, 1);
     setMonth(next); setDay(todayKey(next));
   }
-  return <Screen title="Agenda" subtitle="Toque em um dia para ver o que aconteceu ou está marcado." tone="lime" tabbed>
-    <Card style={{ padding: 14 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}><Action icon="chevron-back" label="Mês anterior" onPress={() => move(-1)} /><Text accessibilityRole="header" style={{ color: theme.text, fontSize: 22, fontWeight: '900', letterSpacing: -0.6, textTransform: 'capitalize' }}>{month.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })}</Text><Action icon="chevron-forward" label="Próximo mês" onPress={() => move(1)} /></View>
-      <View style={{ flexDirection: 'row' }}>{['D', 'S', 'T', 'Q', 'Q', 'S', 'S'].map((d, i) => <View key={i} style={{ flex: 1, alignItems: 'center' }}><Copy muted size={12}>{d}</Copy></View>)}</View>
+  return <Screen title="Agenda" subtitle="Toque em um dia para ver o que está marcado" titleSize={44} tone="lime" tabbed variant="agenda">
+    <Card style={{ paddingHorizontal: 14, paddingTop: 14, paddingBottom: 16, gap: 0 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
+        <Action icon="chevron-back" label="Mês anterior" onPress={() => move(-1)} />
+        <Text accessibilityRole="header" style={{ color: theme.text, fontSize: 24, lineHeight: 30, fontFamily: fonts.serif, fontWeight: '600', flexShrink: 1, textAlign: 'center' }}>{monthLabel} {month.getFullYear()}</Text>
+        <Action icon="chevron-forward" label="Próximo mês" onPress={() => move(1)} />
+      </View>
+      <View style={{ flexDirection: 'row', marginBottom: 2 }}>{['D', 'S', 'T', 'Q', 'Q', 'S', 'S'].map((d, i) => <View key={i} style={{ flex: 1, alignItems: 'center' }}><Text style={{ color: theme.goldText, fontSize: 14.5, lineHeight: 20, fontFamily: fonts.serif, fontWeight: '700' }}>{d}</Text></View>)}</View>
       {Array.from({ length: weeks }, (_, week) => <View key={week} style={{ flexDirection: 'row' }}>
         {Array.from({ length: 7 }, (_, cell) => {
           const n = week * 7 + cell - month.getDay() + 1;
           if (n < 1 || n > days) return <View key={cell} style={{ flex: 1 }} />;
           const key = `${monthKey}-${String(n).padStart(2, '0')}`;
           const categories = markers.get(key);
-          const { color, gradient } = calendarFill(categories ?? []);
+          const fill = calendarFill(categories ?? []);
+          const color = fill.color;
+          const fillGradient = 'gradient' in fill ? fill.gradient : undefined;
           const selected = day === key;
           const today = key === todayKey();
-          const blend = gradient ? (Platform.OS === 'web' ? { backgroundImage: gradient } : { experimental_backgroundImage: gradient }) as ViewStyle : undefined;
-          return <Pressable key={cell} accessibilityRole="button" accessibilityLabel={[displayDate(key), today ? 'hoje' : '', ...(categories ?? [])].filter(Boolean).join(', ')} accessibilityState={{ selected }} onPress={() => setDay(key)} style={{ flex: 1, minHeight: 44, padding: 2 }}>
-            <View style={[{ flex: 1, justifyContent: 'center', alignItems: 'center', borderRadius: 16, borderWidth: 2, borderColor: selected ? theme.accent : today ? theme.line : 'transparent', backgroundColor: color ?? (selected || today ? theme.soft : 'transparent') }, blend]}>
-              <Copy size={15} bold={selected || today || !!color} color={color ? '#21132E' : selected || today ? theme.accent : undefined}>{n}</Copy>
+          const blend = fillGradient ? (Platform.OS === 'web' ? { backgroundImage: fillGradient } : { experimental_backgroundImage: fillGradient }) as ViewStyle : undefined;
+          const dayCategories = categories ? calendarCategories.filter((category) => categories.has(category)) : [];
+          const circle: ViewStyle | undefined = selected
+            ? { backgroundColor: '#EFD08C', ...goldGradient(), ...lift(theme) }
+            : fillGradient || color
+              ? { backgroundColor: color ?? theme.soft, ...(blend ?? {}) }
+              : today ? { borderWidth: 1.2, borderColor: theme.goldText } : undefined;
+          return <Pressable key={cell} accessibilityRole="button" accessibilityLabel={[displayDate(key), today ? 'hoje' : '', ...(categories ?? [])].filter(Boolean).join(', ')} accessibilityState={{ selected }} onPress={() => setDay(key)} style={{ flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}>
+            <View style={[{ width: '100%', maxWidth: 46, minHeight: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' }, circle]}>
+              <Text style={{ color: selected ? theme.onGold : color ? '#21132E' : today ? theme.goldText : theme.text, fontSize: 15, lineHeight: 17, fontFamily: fonts.sans, fontWeight: selected || today || !!color ? '700' : '400' }}>{n}</Text>
+              {!!dayCategories.length && <View style={{ flexDirection: 'row', gap: 3, marginTop: 1 }}>
+                {dayCategories.map((category) => <View key={category} style={{ width: 4.5, height: 4.5, transform: [{ rotate: '45deg' }], backgroundColor: calendarColors[category] }} />)}
+              </View>}
             </View>
           </Pressable>;
         })}
       </View>)}
-      <View style={{ borderTopWidth: 1, borderColor: theme.line, paddingTop: 10, flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-        {calendarCategories.map(category => <View key={category} style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-          <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: calendarColors[category] }} /><Copy size={12}>{category}</Copy>
+      <View style={{ borderTopWidth: 1, borderColor: theme.divider, marginTop: 4, paddingTop: 12, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: 15, rowGap: 7 }}>
+        {calendarCategories.map((category) => <View key={category} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <View style={{ width: 8, height: 8, transform: [{ rotate: '45deg' }], backgroundColor: calendarColors[category] }} /><Copy size={13}>{category}</Copy>
         </View>)}
       </View>
     </Card>
     {!!rows(pocket).length && <PocketOfDay day={day} onPress={() => router.push({ pathname: '/conteudo/[resource]', params: { resource: 'pocket', data: day } })} />}
-    <SectionHeading kicker={displayDate(day).toUpperCase()} title="Eventos do dia" dot={memberTones.lime.bright} />
-    <Feedback loading={events.isPending || events.isFetchingNextPage} error={events.error} retry={() => void (events.isFetchNextPageError ? events.fetchNextPage() : events.refetch())} empty={!onDay.length ? 'Nenhum evento disponível para este dia.' : undefined} />
+    <SectionHeading title={longDay(day)} />
+    <Feedback plain loading={events.isPending || events.isFetchingNextPage} error={events.error} retry={() => void (events.isFetchNextPageError ? events.fetchNextPage() : events.refetch())} empty={!onDay.length ? 'Nenhum evento disponível para este dia.' : undefined} />
     {onDay.map((item) => <ContentRow key={item.id} item={item} resource="eventos" />)}
-    <SectionHeading title="Avisos do dia" dot={memberTones.amber.bright} />
-    <Feedback loading={notices.isPending || notices.isFetchingNextPage} error={notices.error} retry={() => void (notices.isFetchNextPageError ? notices.fetchNextPage() : notices.refetch())} empty={!noticesOnDay.length ? 'Nenhum aviso publicado neste dia.' : undefined} />
-    {noticesOnDay.map((item) => <ContentRow key={item.id} item={item} resource="avisos" />)}
-    {!!upcoming.length && <><SectionHeading title="Mais eventos do mês" dot={memberTones.cyan.bright} />{upcoming.map((item) => <ContentRow key={item.id} item={item} resource="eventos" />)}</>}
-    <Button label="Ver todos no Hopiou" icon="people-outline" onPress={() => router.push(publicPath('eventos'))} />
+    <SectionHeading title="Avisos do dia" />
+    <Feedback plain loading={notices.isPending || notices.isFetchingNextPage} error={notices.error} retry={() => void (notices.isFetchNextPageError ? notices.fetchNextPage() : notices.refetch())} empty={!noticesOnDay.length ? 'Nenhum aviso publicado neste dia.' : undefined} />
+    {noticesOnDay.map((item) => <ContentRow key={item.id} item={item} resource="avisos" arrow="chevron" />)}
+    {!!upcoming.length && <><SectionHeading title="Mais eventos do mês" />{upcoming.map((item) => <ContentRow key={item.id} item={item} resource="eventos" />)}</>}
+    <Button label="Ver todos no Hopiou" onPress={() => router.push(publicPath('eventos'))} />
   </Screen>;
 }
 
 const styles = StyleSheet.create({
-  pocketCard: { borderRadius: radius.tile, padding: 20, gap: 14, overflow: 'hidden' },
-  pocketGlow: { position: 'absolute', width: 190, height: 190, borderRadius: 95, backgroundColor: 'rgba(255, 227, 163, 0.22)', right: -66, top: -104 },
-  pocketGlowCool: { position: 'absolute', width: 160, height: 160, borderRadius: 80, backgroundColor: 'rgba(80, 205, 213, 0.12)', left: -72, bottom: -96 },
-  pocketHairline: { position: 'absolute', left: 18, right: 18, top: 0, height: 1, backgroundColor: 'rgba(255, 255, 255, 0.24)' },
+  pocketCard: { flexDirection: 'row', alignItems: 'center', borderRadius: 36, paddingVertical: 20, paddingHorizontal: 24, gap: 16 },
 });

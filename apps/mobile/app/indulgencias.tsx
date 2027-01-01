@@ -1,16 +1,16 @@
 import { useRef, useState } from 'react';
-import { Linking, Platform, View } from 'react-native';
+import { Linking, Platform, Text, View } from 'react-native';
 import { indulgenceGuide, upcomingIndulgences } from '../src/indulgences';
 import { memberTones } from '../src/member-tones';
 import { cancelReminder, scheduleReminder } from '../src/notifications';
 import { usePrefs } from '../src/state';
-import { Button, Card, Copy, DateBadge, Kicker, Screen, SectionHeading } from '../src/ui';
+import { Button, Card, Copy, DateBadge, Kicker, Screen, SectionHeading, fonts } from '../src/ui';
 
 const dateLabel = (date: Date) => date.toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' });
 type Occurrence = ReturnType<typeof upcomingIndulgences>[number];
 
 export default function Indulgences() {
-  const { prefs, prefsReady, update } = usePrefs();
+  const { prefs, prefsReady, update, theme } = usePrefs();
   const now = new Date();
   const occasions = upcomingIndulgences(now);
   const lock = useRef(false);
@@ -52,17 +52,18 @@ export default function Indulgences() {
       setBusy('');
     }
   }
-  return <Screen title="Indulgências" subtitle="Datas e orientações para se preparar." back hero={{ kicker: 'FÉ E MISERICÓRDIA', icon: 'sparkles-outline', color: 'amber' }}>
+  return <Screen title="Indulgências" subtitle="Datas e orientações para se preparar" back variant="credits">
     <Card>
       <Kicker>COMO SE PREPARAR</Kicker>
-      <Copy>Para uma indulgência plenária, além da obra indicada, a Igreja pede estado de graça, desapego de todo pecado, confissão sacramental, comunhão eucarística e oração pelas intenções do Papa.</Copy>
-      <Copy muted>O lembrete ajuda a planejar a confissão. Não é preciso se confessar exatamente sete dias antes. Consulte sua paróquia em caso de dúvidas.</Copy>
+      <Text style={{ color: theme.text, fontFamily: fonts.serif, fontSize: 22, lineHeight: 28, fontWeight: '700', letterSpacing: -0.2 }}>Um caminho de misericórdia</Text>
+      <Copy size={15} style={{ lineHeight: 23 }}>Para uma indulgência plenária, além da obra indicada, a Igreja pede estado de graça, desapego de todo pecado, confissão sacramental, comunhão eucarística e oração pelas intenções do Papa.</Copy>
+      <Copy muted size={14} style={{ lineHeight: 21 }}>O lembrete ajuda a planejar a confissão. Não é preciso se confessar exatamente sete dias antes. Consulte sua paróquia em caso de dúvidas.</Copy>
       <Button label="Consultar orientação da Igreja" icon="open-outline" variant="secondary" onPress={() => openSource('guide', indulgenceGuide)} />
       {status?.key === 'guide' && <Copy>{status.text}</Copy>}
     </Card>
     <SectionHeading kicker="AGENDA DA MISERICÓRDIA" title="Próximas ocasiões" dot={memberTones.amber.bright} />
-    <Copy muted>Seleção de datas recorrentes. Pode haver outras ocasiões na sua diocese ou paróquia.</Copy>
-    {Platform.OS === 'web' && !prefs.notifications && <Copy muted>Ative os avisos em Configurações para agendar lembretes neste aparelho.</Copy>}
+    <Copy muted center size={14}>Seleção de datas recorrentes. Pode haver outras ocasiões na sua diocese ou paróquia.</Copy>
+    {Platform.OS === 'web' && !prefs.notifications && <Copy muted size={13.5} center>Ative os avisos em Configurações para agendar lembretes neste aparelho.</Copy>}
     {occasions.map(occasion => {
       const canSchedule = occasion.reminderAt > now;
       const hasReminder = canSchedule && !!prefs.indulgenceReminders[occasion.key];
@@ -72,13 +73,13 @@ export default function Indulgences() {
       return <Card key={occasion.key}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
           <DateBadge date={occasion.start} />
-          <View style={{ flex: 1, gap: 4 }}>
+          <View style={{ flex: 1, gap: 3 }}>
             <Kicker>{range.toUpperCase()}</Kicker>
-            <Copy size={20} bold>{occasion.title}</Copy>
+            <Text style={{ color: theme.text, fontFamily: fonts.serif, fontSize: 21, lineHeight: 27, fontWeight: '700', letterSpacing: -0.2 }}>{occasion.title}</Text>
           </View>
         </View>
-        {occasion.onlyDeceased && <Copy size={13} bold>Aplicável somente aos defuntos</Copy>}
-        <Copy>{occasion.practice}</Copy>
+        {occasion.onlyDeceased && <Copy size={13} bold color={theme.goldText}>Aplicável somente aos defuntos</Copy>}
+        <Copy size={15} style={{ lineHeight: 23 }}>{occasion.practice}</Copy>
         <Button label="Ver fonte" icon="open-outline" variant="secondary" onPress={() => openSource(occasion.key, occasion.source)} />
         {(Platform.OS !== 'web' || prefs.notifications) && (canSchedule ? <>
           <Copy size={13} muted>{hasReminder ? 'Lembrete ativado: ' : 'Lembrete opcional: '}{dateLabel(occasion.reminderAt)}, às 9h.</Copy>

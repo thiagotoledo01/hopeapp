@@ -4,7 +4,7 @@ export const catalog = {
   eventos: ['Hopiou', 'Encontros, voluntariados e celebrações do Hope.', 'calendar-outline', '#984DFF'],
   perguntas: ['Hope Responde', 'Tire suas dúvidas sobre a Igreja, a Bíblia e a fé.', 'chatbubbles-outline', '#984DFF'],
   sugestoes: ['Sugestões', 'Compartilhe anonimamente suas ideias para o Hope.', 'bulb-outline', '#FFC93C'],
-  pocket: ['Hope Pocket', 'Reviva os encontros, reflexões e principais recados do Hope.', 'layers-outline', '#00C4E0'],
+  pocket: ['Hope Pocket', 'Reviva os encontros, reflexões e principais recados do Hope', 'layers-outline', '#00C4E0'],
   oracoes: ['Roteiros de Oração', 'Um tempo para se aproximar de Deus.', 'heart-outline', '#76E043'],
   intencoes: ['Intenções de Oração', 'Vamos rezar juntos por estas intenções.', 'people-outline', '#FFC93C'],
   novenas: ['Novenas', 'Siga sua jornada de oração, um dia de cada vez.', 'flame-outline', '#984DFF'],

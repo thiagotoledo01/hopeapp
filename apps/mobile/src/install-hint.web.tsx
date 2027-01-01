@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { usePrefs } from './state';
-import { Button, Card, Copy, Icon, Kicker, lift } from './ui';
+import { Button, Card, Copy, Icon, Kicker, RingIcon } from './ui';
 import { useNotificationSettings } from './use-notification-settings';
 
 type InstallEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }> };
@@ -23,7 +23,11 @@ export function InstallHint() {
   }, []);
   if (mode === 'standalone') return prefsReady && !prefs.notifications && !prefs.pushIntroSeen ? <PushIntro /> : null;
   if (!mode) return null;
-  if (mode === 'just-installed') return <Card><Copy bold>Hope adicionado à tela inicial</Copy><Copy muted>Abra pelo ícone do Hope para ver como ligar as notificações.</Copy></Card>;
+  if (mode === 'just-installed') return <Card>
+    <Kicker>INSTALADO</Kicker>
+    <Copy serif bold size={21}>Hope adicionado à tela inicial</Copy>
+    <Copy muted>Abra pelo ícone do Hope para ver como ligar as notificações.</Copy>
+  </Card>;
   const install = async () => {
     if (!prompt) return;
     setPrompt(undefined);
@@ -32,25 +36,30 @@ export function InstallHint() {
       if ((await prompt.userChoice).outcome === 'accepted') setMode('just-installed');
     } catch { setExpanded(true); }
   };
-  return <View style={[{ backgroundColor: theme.soft, borderRadius: 20, borderWidth: 1, borderColor: theme.line }, lift(theme)]}>
-    <Pressable accessibilityRole="button" accessibilityState={{ expanded }} onPress={() => setExpanded(value => !value)} style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, gap: 10, minHeight: 50 }}>
-      <Icon name="download-outline" size={19} /><View style={{ flex: 1 }}><Copy size={14} bold>Como instalar o Hope</Copy></View><Icon name={expanded ? 'chevron-up' : 'chevron-down'} size={16} />
+  return <Card style={{ padding: 0, overflow: 'hidden' }}>
+    <Pressable accessibilityRole="button" accessibilityState={{ expanded }} onPress={() => setExpanded(value => !value)} style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 14, gap: 12, minHeight: 68 }}>
+      <RingIcon name="download-outline" ring="purpleCyan" size={44} />
+      <View style={{ flex: 1 }}><Copy serif bold size={18.5}>Como instalar o Hope</Copy></View>
+      <Icon name={expanded ? 'chevron-up' : 'chevron-down'} size={17} color={theme.goldText} />
     </Pressable>
-    {expanded && <View style={{ gap: 10, padding: 14, paddingTop: 0 }}>
-      <Copy size={14}><Copy size={14} bold>iPhone:</Copy> no Safari, toque em Compartilhar → Adicionar à Tela de Início. Se aparecer “Abrir como App”, mantenha ligado. Toque em Adicionar.</Copy>
-      <Copy size={14}><Copy size={14} bold>Android:</Copy> no Chrome, toque em ⋮ → Instalar app ou Adicionar à tela inicial → Instalar, se essa opção aparecer.</Copy>
+    {expanded && <View style={{ gap: 12, paddingHorizontal: 18, paddingBottom: 18 }}>
+      <Copy size={14} style={{ lineHeight: 21 }}><Copy size={14} bold>iPhone:</Copy> no Safari, toque em Compartilhar → Adicionar à Tela de Início. Se aparecer “Abrir como App”, mantenha ligado. Toque em Adicionar.</Copy>
+      <Copy size={14} style={{ lineHeight: 21 }}><Copy size={14} bold>Android:</Copy> no Chrome, toque em ⋮ → Instalar app ou Adicionar à tela inicial → Instalar, se essa opção aparecer.</Copy>
       <Copy size={13} muted>Depois, volte à tela inicial do celular e abra o Hope pelo novo ícone.</Copy>
       {!!prompt && <Button label="Instalar o Hope" icon="download-outline" onPress={() => void install()} />}
     </View>}
-  </View>;
+  </Card>;
 }
 
 function PushIntro() {
-  const { update } = usePrefs();
+  const { update, theme } = usePrefs();
   const { busy, message, pushReady, notifications, retry } = useNotificationSettings();
-  return <Card>
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Icon name="notifications-outline" size={20} /><Kicker>PRIMEIROS PASSOS</Kicker></View>
-    <Copy size={19} bold>Ative os avisos do Hope</Copy>
+  return <Card style={{ gap: 10 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+      <RingIcon name="notifications-outline" ring="blueCyan" size={46} />
+      <Kicker>PRIMEIROS PASSOS</Kicker>
+    </View>
+    <Copy serif bold size={22} color={theme.text} style={{ lineHeight: 28 }}>Ative os avisos do Hope</Copy>
     <Copy muted>Receba os avisos do grupo e os lembretes que você escolher, mesmo quando o Hope estiver fechado.</Copy>
     <Copy size={14}>1. Toque em <Copy size={14} bold>Ativar notificações</Copy>.</Copy>
     <Copy size={14}>2. Na mensagem do celular, toque em <Copy size={14} bold>Permitir</Copy>.</Copy>
