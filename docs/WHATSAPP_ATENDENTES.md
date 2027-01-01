@@ -1,8 +1,8 @@
 # Fila de atendentes do WhatsApp
 
 As confirmações de presença saem do app como um link `wa.me` e são distribuídas,
-em rodízio, entre as pessoas atendentes cadastradas no banco. O app e as APIs
-públicas **nunca** recebem os números: elas recebem apenas o link pronto.
+em rodízio. O link contém o telefone da atendente selecionada. A lista completa
+fica na configuração privada do servidor.
 
 ## Onde cadastrar
 
@@ -16,9 +16,9 @@ crie (ou edite) o registro:
 ```json
 {
   "atendentes": [
-    { "nome": "Beatriz", "numero": "" },
+    { "nome": "Marina", "numero": "" },
     { "nome": "Alice", "numero": "" },
-    { "nome": "Marina", "numero": "" }
+    { "nome": "Beatriz", "numero": "" }
   ],
   "proximo": 0
 }
@@ -33,12 +33,16 @@ No Firebase, o documento equivalente é
 
 ## Como funciona
 
-- A ordem do array é a ordem do rodízio. Comece por Beatriz, Alice e Marina e
-  ajuste depois se a equipe mudar.
-- Cada clique em **Confirmar pelo WhatsApp** grava `proximo` e chama a próxima
-  pessoa da lista.
-- Se o documento não existir, estiver vazio ou tiver números inválidos, o app
-  usa o número manual já configurado em `integracoes_whatsapp` como reserva.
+- A ordem global é Marina → Alice → Beatriz → Marina. Use esses nomes exatos e
+  três números distintos. O índice `0` começa pela Marina.
+- Cada novo pedido avança a vez, mesmo se o participante não enviar a mensagem.
+  **Abrir WhatsApp novamente** reaproveita a conversa do pedido pendente.
+- Se a fila estiver ausente, incompleta ou ambígua, o servidor bloqueia novos
+  pedidos manuais. Não há redirecionamento para o número de testes.
+- Apenas em emulador de demonstração ou ambiente local de testes, defina
+  `WHATSAPP_TEST_CONTACT=true` para usar `contatoTeste` (objeto com `nome` igual
+  a `Thiago` e `numero`) ou, na ausência dele, o `numero` de `integracoes_whatsapp`
+  sem movimentar a fila. Não habilite essa opção em produção.
 - O contador é atualizado dentro de uma transação, então dois membros clicando
   ao mesmo tempo não recebem o mesmo atendente por engano.
 - Quem recebe a mensagem pode registrar a presença no painel em
