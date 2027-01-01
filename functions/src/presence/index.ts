@@ -5,7 +5,7 @@ import { ApiError } from "../http";
 import {
   clickToChat, closingReason, deadline, digest, documentId, eventCode, eventSchema, type EventData,
   type IncomingConfirmation, integrationSchema, type Integration, issueReference, matchesToken,
-  modeSchema, parseMeta, referenceInput, simulatorAllowed, validSignature, type Mode,
+  manualChat, modeSchema, parseMeta, referenceInput, sessionExpiry, simulatorAllowed, validSignature, type Mode,
 } from "./domain";
 import { ATTENDANTS_COLLECTION, ATTENDANTS_ID, nextAttendant } from "./attendants";
 
@@ -20,7 +20,6 @@ const INTEGRATIONS = "integracoes_whatsapp";
 const AUDIT = "auditoria";
 const WEBHOOK = "/webhooks/whatsapp";
 const RAW_LIMIT = 3 * 1024 * 1024;
-const SESSION_MS = 15 * 60_000;
 const MESSAGE_TTL_MS = 8 * 24 * 60 * 60_000;
 
 const startInput = z.strictObject({ codigo: eventCode });
@@ -155,7 +154,7 @@ export function presenceRouter(db: Firestore, guards: PresenceGuards): Router {
           !process.env.META_APP_SECRET || !process.env.META_WEBHOOK_VERIFY_TOKEN)) {
         throw new ApiError(503, "integracao_indisponivel", "Integração de WhatsApp indisponível.");
       }
-      const expiraEm = Timestamp.fromMillis(Math.min(now + SESSION_MS, deadline(event)));
+      const expiraEm = Timestamp.fromMillis(sessionExpiry(event, integration.modo, now));
       const session: Session = {
         codigo, administradorId: event.administradorId, modo: integration.modo, expiraEm, status: "pendente",
       };
@@ -166,7 +165,9 @@ export function presenceRouter(db: Firestore, guards: PresenceGuards): Router {
       tx.create(sessionRef, session);
       const url = integration.modo === "simulado"
         ? `/api/v1${WEBHOOK}`
-        : clickToChat(integration.modo === "manual" ? manualPhone! : integration.numero!, event.titulo, codigo, referencia);
+        : integration.modo === "manual"
+          ? manualChat(manualPhone!, event.titulo, codigo, referencia, expiraEm.toDate())
+          : clickToChat(integration.numero!, event.titulo, codigo, referencia);
       return { referencia, url, expiraEm: expiraEm.toDate().toISOString() };
     });
     res.set("Cache-Control", "no-store").status(201).json({ data });
@@ -181,6 +182,28 @@ export function presenceRouter(db: Firestore, guards: PresenceGuards): Router {
       const status = session.expiraEm.toMillis() <= Date.now() ? "expirado" : session.status;
       if (status !== "pendente") tx.delete(ref);
       return { codigo: session.codigo, status };
+    });
+    res.set("Cache-Control", "no-store").json({ data });
+  });
+
+  // Abrir o link não confirma nem consome a sessão do participante.
+  router.post("/presencas/revisar", authorize, async (req, res) => {
+    owner(res);
+    const { codigo, referencia } = input(manualInput, req.body);
+    const data = await db.runTransaction(async (tx) => {
+      const session = (await tx.get(sessions.doc(digest(referencia)))).data() as Session | undefined;
+      if (!session || session.codigo !== codigo || session.modo !== "manual") {
+        throw new ApiError(404, "referencia_invalida", "Pedido inválido ou já encerrado. Não registre outra presença sem conferir.");
+      }
+      const event = readEvent((await tx.get(events.doc(codigo))).data());
+      const now = Date.now();
+      const until = Math.min(session.expiraEm.toMillis(), deadline(event));
+      if (until <= now) throw new ApiError(410, "expirado", "O prazo deste pedido terminou.");
+      if (session.status !== "pendente") {
+        throw new ApiError(409, "pedido_encerrado", session.status === "confirmado" ? "Presença já registrada." : "Este pedido já foi encerrado.");
+      }
+      checkAvailability(event, now);
+      return { codigo, titulo: event.titulo, inicioEm: event.inicioEm, expiraEm: new Date(until).toISOString() };
     });
     res.set("Cache-Control", "no-store").json({ data });
   });
