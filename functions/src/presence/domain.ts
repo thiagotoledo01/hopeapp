@@ -1,5 +1,6 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
+import { presenceLink } from "../../../packages/shared/src/presence-link";
 
 export const referencePattern = /^[A-Za-z0-9_-]{32}$/;
 const referenceCommand = /^Olá! Gostaria de confirmar minha presença no evento ([^\r\n]+)\.\n\nMeu nome:[ \t]*([^\r\n]*)\n\nCódigo do evento: ([A-Za-z0-9_-]{1,64})\n\nReferência de confirmação: ([A-Za-z0-9_-]{32})$/u;
@@ -46,6 +47,11 @@ export function deadline(event: EventData): number {
     event.prazoConfirmacao ? Date.parse(event.prazoConfirmacao) : Infinity);
 }
 
+export function sessionExpiry(event: EventData, mode: Mode, now: number): number {
+  const duration = mode === "manual" ? 24 * 60 * 60_000 : 15 * 60_000;
+  return Math.min(now + duration, deadline(event));
+}
+
 export type ClosingReason = "indisponivel" | "prazo_encerrado" | "lotado";
 
 export function closingReason(event: EventData, now: number, increment = 1): ClosingReason | null {
@@ -73,6 +79,19 @@ export function confirmationText(title: string, code: string, reference: string)
 
 export function clickToChat(phone: string, title: string, code: string, reference: string): string {
   return `https://wa.me/${phone}?text=${encodeURIComponent(confirmationText(title, code, reference))}`;
+}
+
+export function manualChat(phone: string, title: string, codigo: string, referencia: string, expires: Date): string {
+  const until = expires.toLocaleString("pt-BR", {
+    dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo",
+  });
+  const message = [
+    "*HOPE • HOPIOU | Pedido de presença*",
+    confirmationText(title, codigo, referencia),
+    `*Somente equipe Hope* • Revisar até ${until} (Brasília).\nNão encaminhe este link.`,
+    presenceLink({ codigo, referencia }),
+  ].join("\n\n");
+  return `https://wa.me/${phone}?text=${encodeURIComponent(message)}`;
 }
 
 export function matchesToken(expected: string, received: string): boolean {

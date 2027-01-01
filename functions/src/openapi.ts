@@ -34,6 +34,7 @@ const paths:Record<string,unknown>={
   '/sugestoes':{post:endpoint('Envia sugestão sem cadastro',pub,submission)},
   '/presencas/iniciar':{post:endpoint('Cria referência temporária',pub,z.object({codigo:z.string()}))},
   '/presencas/status':{post:endpoint('Consulta e consome resultado',pub,z.object({referencia:z.string()}))},
+  '/presencas/revisar':{post:endpoint('Consulta administrativa sem registrar presença',secured,z.object({codigo:z.string(),referencia:z.string()}))},
   '/presencas/manual':{post:endpoint('Validação manual de referência',secured,z.object({codigo:z.string(),referencia:z.string()}))},
   '/presencas/ajuste':{post:endpoint('Ajuste manual do contador',secured,z.object({codigo:z.string(),quantidadeConfirmados:z.number().int(),motivo:z.string()}))},
   '/webhooks/whatsapp':{get:endpoint('Desafio de verificação da Meta',[],undefined,['hub.mode','hub.verify_token','hub.challenge'].map(name=>({name,in:'query',required:true,schema:{type:'string'}}))),post:endpoint('Notificação assinada pela Meta',[{metaSignature:[]}],z.unknown())},

@@ -49,6 +49,15 @@ No Firebase, o documento equivalente é
   **Painel → Administradores** e marcar a permissão `presencas`. O primeiro
   acesso usa o fluxo de recuperação de senha; não compartilhe senhas por chat.
 
+## Revisar um pedido pelo link
+
+1. Confira quem enviou a mensagem original e se já confirmou para o mesmo evento. O nome digitado, o desenho da mensagem e o link não comprovam identidade. Em caso de dúvida, fale com a pessoa por um canal já conhecido.
+2. O endereço começa com `https://hope-painel.onrender.com/presencas#HOPIOU/` e termina em `/HOPE`. Confira o domínio exato na barra do navegador. Não use encurtadores. Se preferir, abra o painel pelos favoritos e use o registro manual com código e referência.
+3. O painel consulta a API depois da autenticação. Confira o título, código e horário exibidos pelo painel. Toque em **Confirmar presença** apenas se tudo corresponder. Abrir a página não registra presença. Uma mesma referência não gera dois incrementos; outra solicitação da mesma pessoa gera uma referência diferente.
+4. O pedido vale por até 24 horas a partir da emissão, respeitando o prazo e o início do evento. Não compartilhe o link ou capturas da conversa. Se o pedido expirou ou já foi encerrado, confira o registro antes de pedir nova mensagem.
+
+Na publicação, atualize o painel administrativo e a Hope API. Mantenha a origem do painel em `ADMIN_WEB_URL` e o rewrite de `/presencas` para `/index.html`. O endereço oficial é fixado em `packages/shared/src/presence-link.ts`. Verifique a titularidade antes de trocar de domínio. Referências emitidas antes da atualização conservam a validade original.
+
 ## Conferir sem expor números
 
 No painel do Supabase, confira apenas a quantidade de atendentes e o índice

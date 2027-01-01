@@ -244,6 +244,8 @@ input[type="checkbox"] { accent-color: var(--primary); width: 16px; height: 16px
 .login-card h2 { font-size: 1.7rem; margin: 6px 0; }
 .login-card p { color: var(--muted); }
 .login-card form { display: grid; gap: 12px; margin-top: 19px; }
+.presence-review { display: grid; gap: 14px; justify-items: center; overflow-wrap: anywhere; }
+.presence-review .button { white-space: normal; height: auto; min-height: 48px; width: 100%; }
 .violet { color: var(--primary); }
 .password-field { position: relative; }
 .password-field input { padding-right: 41px; }

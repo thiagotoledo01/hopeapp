@@ -7,6 +7,8 @@ import { Timestamp, type Firestore } from "firebase-admin/firestore";
 import { ApiError } from "../http";
 import { clickToChat, closingReason, confirmationText, digest, issueReference, parseMeta, simulatorAllowed, validSignature } from "./domain";
 import { presenceRouter } from "./index";
+import { sessionExpiry } from "./domain";
+import { parsePresenceLink, presenceLink } from "../../../packages/shared/src/presence-link";
 
 const event = {
   administradorId: "admin-a",
@@ -43,6 +45,28 @@ test("deadline is capped by event start and capacity, with exact boundary reject
   assert.equal(closingReason({ ...event, prazoConfirmacao: "2038-07-03T19:00:00Z" }, end + 3_600_000), "prazo_encerrado");
   assert.equal(closingReason(event, end - 1, 2), "lotado");
   assert.equal(closingReason({ ...event, status: "rascunho" }, end - 1), "indisponivel");
+});
+
+test("pedido manual dura 24h, limitado pelo prazo e pelo início do evento", () => {
+  const now = Date.parse("2038-07-01T10:00:00Z");
+  assert.equal(sessionExpiry(event, "manual", now), now + 86_400_000);
+  assert.equal(sessionExpiry(event, "oficial", now), now + 900_000);
+  const near = Date.parse("2038-07-03T12:00:00Z");
+  assert.equal(sessionExpiry(event, "manual", near), Date.parse(event.prazoConfirmacao));
+  assert.equal(sessionExpiry({ ...event, prazoConfirmacao: null }, "manual", near), Date.parse(event.inicioEm));
+});
+
+test("link Hopiou aceita somente o painel HTTPS exato e o formato completo", () => {
+  const request = { codigo: "HOPE-2027-0001", referencia: issueReference() };
+  const link = presenceLink(request);
+  assert.deepEqual(parsePresenceLink(link), request);
+  assert.equal(new URL(link).search, "");
+  assert.equal(new URL(link).pathname, "/presencas");
+  for (const bad of [
+    link.replace("https:", "http:"), link.replace(".com/", ".com.exemplo.org/"),
+    link.replace(".com/", ".com@exemplo.org/"), link.replace("#", "?ref="),
+    link.slice(0, -1), link + "?destino=outro", link.replace(request.referencia, "curta"),
+  ]) assert.equal(parsePresenceLink(bad), null);
 });
 
 test("commands require an exact opaque reference and do not project sender data", () => {
@@ -201,6 +225,7 @@ test("presence HTTP contract: verification, signatures, authorized admins, concu
   assert.equal(publicCalls, 0, "Meta must not pass through the Firebase public guard");
 
   const a = await start();
+  assert.equal((await post("/presencas/revisar", { codigo: "event1", referencia: a }, { "x-test-admin": "admin-a" })).status, 404);
   const b = await start();
   const c = await start();
   const cDoc = documents.get(`sessoes_confirmacao_temporarias/${digest(c)}`)!;
@@ -253,8 +278,29 @@ test("presence HTTP contract: verification, signatures, authorized admins, concu
   const admin = { "x-test-admin": "admin-a" };
   process.env.WHATSAPP_MODE = "manual";
   documents.set("integracoes_whatsapp/admin-a", { numero: "551123456789" });
-  const manual = { codigo: "event1", referencia: await start() };
+  const before = Date.now();
+  const started = (await (await post("/presencas/iniciar", { codigo: "event1" })).json()).data;
+  const manual = { codigo: "event1", referencia: started.referencia };
+  const message = new URL(started.url).searchParams.get("text")!;
+  assert.deepEqual(parsePresenceLink(message.split("\n").at(-1)!), manual);
+  assert.ok(Date.parse(started.expiraEm) >= before + 86_400_000);
+  assert.ok(Date.parse(started.expiraEm) <= Date.now() + 86_400_000);
+  assert.equal((await post("/presencas/revisar", manual)).status, 401);
+  assert.equal((await post("/presencas/manual", manual)).status, 401);
+  for (const path of ["/presencas/revisar", "/presencas/manual"]) {
+    assert.equal((await post(path, { ...manual, codigo: "event2" }, admin)).status >= 400, true);
+    assert.equal((await post(path, { ...manual, referencia: issueReference() }, admin)).status, 404);
+  }
+  const review = await post("/presencas/revisar", manual, admin);
+  assert.equal(review.status, 200);
+  assert.equal(review.headers.get("cache-control"), "no-store");
+  assert.deepEqual((await review.json()).data, {
+    codigo: manual.codigo, titulo: event.titulo, inicioEm: event.inicioEm, expiraEm: started.expiraEm,
+  });
+  assert.equal(await lookup(manual.referencia), "pendente");
+  assert.equal(count(), 0);
   assert.equal((await post("/presencas/manual", manual, { "x-test-admin": "admin-b" })).status, 200);
+  assert.equal((await post("/presencas/revisar", manual, admin)).status, 409);
   assert.equal((await signed(payload(manual.referencia))).status, 200);
   assert.equal(count(), 1);
   assert.equal((await post("/presencas/manual", manual, admin)).status, 200);
@@ -269,6 +315,7 @@ test("presence HTTP contract: verification, signatures, authorized admins, concu
   const lateManual = { codigo: "event1", referencia: await start() };
   documents.get(`sessoes_confirmacao_temporarias/${digest(lateManual.referencia)}`)!.expiraEm =
     Timestamp.fromMillis(Date.now() - 1);
+  assert.equal((await post("/presencas/revisar", lateManual, admin)).status, 410);
   assert.equal((await post("/presencas/manual", lateManual, admin)).status, 410);
   assert.equal(await lookup(lateManual.referencia), "expirado");
   assert.equal(count(), 0);

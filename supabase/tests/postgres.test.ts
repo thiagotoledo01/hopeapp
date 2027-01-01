@@ -378,6 +378,11 @@ test('Migração PostgreSQL e Hope API no modo Supabase',async t=>{
   const listedPresences=await call('/admin/presencas','GET',undefined,'normal-fixture');
   assert.equal(listedPresences.status,200);
   assert.ok(listedPresences.body.data.items.some((row:{id:string})=>row.id===code));
+  const review=await call('/presencas/revisar','POST',{codigo:code,referencia},'normal-fixture');
+  assert.equal(review.status,200);
+  assert.equal(review.body.data.codigo,code);
+  assert.equal(review.body.data.expiraEm,start.body.data.expiraEm);
+  assert.equal((await call('/presencas/status','POST',{referencia})).body.data.status,'pendente');
   assert.equal((await call('/presencas/manual','POST',{codigo:code,referencia},'normal-fixture')).status,200);
   const repeated=await call('/presencas/manual','POST',{codigo:code,referencia},'normal-fixture');
   assert.equal(repeated.status,200);

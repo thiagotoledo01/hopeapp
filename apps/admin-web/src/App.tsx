@@ -6,6 +6,8 @@ import { attendance, canAccess, config, navGroups, navLink, overview, resources,
 import { Attendance, ResourcePage } from './Management';
 import { Dashboard } from './Dashboard';
 import { InstallAdmin, useAdminInstall } from './InstallAdmin';
+import { incomingPresence } from './presence-entry';
+import { PresenceReview } from './PresenceReview';
 
 function Logo({ compact = false }: { compact?: boolean }) {
   return <div className={`brand ${compact ? 'brand-compact' : ''}`}>
@@ -54,6 +56,7 @@ function Login({ theme, install }: { theme: Theme; install: ReturnType<typeof us
       <div className="login-theme"><ThemeButton {...theme} /></div>
       <div className="login-card">
         <div className="mobile-brand"><Logo /></div>
+        {incomingPresence && <p className="notice">Hopiou · Para revisar o pedido, confira se o endereço é exatamente <strong>hope-painel.onrender.com</strong>. Em caso de dúvida, feche esta página e abra o painel pelos seus favoritos.</p>}
         <span className="eyebrow violet">{reset ? 'RECUPERAÇÃO DE ACESSO' : 'ACESSO RESTRITO'}</span>
         <h2>{reset ? 'Redefinir senha' : 'Boas-vindas ao Hope!'}</h2>
         <p>{reset ? 'Informe o e-mail associado à sua conta.' : 'Entre com sua conta para acessar o painel administrativo.'}</p>
@@ -154,10 +157,14 @@ export function App() {
     return () => controller.abort();
   }, [user, retry, recovery]);
   if(supabaseMode&&(recovery||location.pathname==='/recuperar')) return <ResetPassword user={user} recovery={recovery} />;
+  if (incomingPresence === null) return <main className="center-screen"><Logo /><h1>Link de presença inválido</h1><p>Não foi possível reconhecer o pedido. Nenhuma presença foi registrada.</p></main>;
   if (user === null) return <Login theme={theme} install={install} />;
   if (!user || verified?.uid !== user.uid) return <div className="center-screen" role="status"><span className="spinner" /> Validando acesso ao painel…</div>;
   if (verified.error || !verified.profile) return <main className="center-screen"><Logo /><h1>Não foi possível acessar o painel</h1><p className="notice danger" role="alert">{verified.error ?? 'A API não retornou os dados de acesso.'}</p><div className="button-row"><button className="button" onClick={() => void logoutAdmin().catch(()=>{})}>Sair</button><button className="button primary" onClick={() => { setVerified(undefined); setRetry((value) => value + 1); }}>Tentar novamente</button></div></main>;
   const profile = verified.profile;
+  if (incomingPresence) return canAccess(profile, 'presencas')
+    ? <PresenceReview key={user.uid} request={incomingPresence} />
+    : <main className="center-screen"><p>Sua conta não tem permissão para confirmar presenças.</p><a className="button" href="/">Voltar ao painel</a></main>;
   return <Shell theme={theme} user={user} profile={profile} install={install}><Routes><Route path="/" element={<Dashboard profile={profile} />} /><Route path="/presencas" element={canAccess(profile, 'presencas') ? <Attendance profile={profile} /> : <Forbidden />} /><Route path="/:resource" element={<ManagedRoute profile={profile} />} /><Route path="*" element={<ManagedRoute profile={profile} />} /></Routes></Shell>;
 }
 

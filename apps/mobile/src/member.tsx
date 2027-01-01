@@ -401,7 +401,7 @@ function Presence({ item }: { item: Item }) {
     onSuccess: async ({ referencia, url, expiraEm }) => {
       const simulatorLink = url === '/api/v1/webhooks/whatsapp';
       if (simulatorLink && !(__DEV__ && process.env.EXPO_PUBLIC_WHATSAPP_SIMULATOR === 'true')) { setMsg('O simulador só está disponível no ambiente de desenvolvimento.'); return; }
-      setMsg(simulatorLink ? 'Confirmação simulada pronta para teste.' : 'Preencha seu nome e envie a mensagem no WhatsApp sem alterar o código nem a referência. Depois volte para verificar a confirmação.');
+      setMsg(simulatorLink ? 'Confirmação simulada pronta para teste.' : 'Preencha seu nome e envie a mensagem pelo WhatsApp sem alterar os demais dados. Não encaminhe a mensagem. Depois volte para verificar a confirmação.');
       await save({ referencia, expiraEm, url, status: 'pendente' });
       if (!simulatorLink) openWhatsApp(url);
     },
@@ -414,6 +414,7 @@ function Presence({ item }: { item: Item }) {
     {confirmed ? <Copy bold>✓ Presença confirmada</Copy> : item.confirmacaoHabilitada === true && item.status === 'publicado' ? <>
       {simulated && pending ? <Button label="Simular confirmação (dev)" busy={check.isPending} onPress={() => checkStatus(true)} /> :
         <Button label={pending ? 'Abrir WhatsApp novamente' : 'Confirmar pelo WhatsApp'} variant="green" icon="logo-whatsapp" busy={start.isPending} disabled={restoring || check.isPending} onPress={() => { setMsg(''); if (pending && presence) openWhatsApp(presence.url); else start.mutate(); }} />}
+      {pending && presence && <Copy muted>Pedido válido até {displayDate(presence.expiraEm, true)} (horário do aparelho). Se já enviou a mensagem, aguarde a confirmação.</Copy>}
       {!!presence?.referencia && <Button label="Verificar confirmação" variant="secondary" busy={check.isPending} disabled={start.isPending} onPress={() => checkStatus(false)} />}
     </> : <Copy muted>Este evento não está aceitando confirmações pelo app.</Copy>}
     {!!msg && <Copy muted>{msg}</Copy>}
