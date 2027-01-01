@@ -358,9 +358,10 @@ test('Migração PostgreSQL e Hope API no modo Supabase',async t=>{
   await db.collection('integracoes_whatsapp').doc(uid).set({modo:'manual',numero:'15550102030',ativo:true});
   await db.collection('configuracoes').doc('whatsapp_atendentes').set({
     atendentes:[
-      {nome:'Atendente A',numero:'15550100001'},
-      {nome:'Atendente B',numero:'15550100002'},
-      {nome:'Atendente C',numero:'15550100003'},
+      {nome:'Beatriz',numero:'15550100003'},
+      {nome:'Thiago',numero:'15550102030'},
+      {nome:'Alice',numero:'15550100002'},
+      {nome:'Marina',numero:'15550100001'},
     ],
     proximo:0,
   });
@@ -375,6 +376,10 @@ test('Migração PostgreSQL e Hope API no modo Supabase',async t=>{
   assert.match(third.body.data.url,/wa\.me\/15550100003/);
   const fourth=await call('/presencas/iniciar','POST',{codigo:code});
   assert.match(fourth.body.data.url,/wa\.me\/15550100001/);
+  assert.equal((await db.collection('configuracoes').doc('whatsapp_atendentes').get()).get('proximo'),1);
+  const parallel=await Promise.all(Array.from({length:6},()=>call('/presencas/iniciar','POST',{codigo:code})));
+  assert.deepEqual(parallel.map(r=>new URL(r.body.data.url).pathname).sort(),
+    ['/15550100001','/15550100001','/15550100002','/15550100002','/15550100003','/15550100003']);
   assert.equal((await db.collection('configuracoes').doc('whatsapp_atendentes').get()).get('proximo'),1);
   const listedPresences=await call('/admin/presencas','GET',undefined,'normal-fixture');
   assert.equal(listedPresences.status,200);

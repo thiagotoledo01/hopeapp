@@ -7,7 +7,7 @@ import {
   type IncomingConfirmation, integrationSchema, type Integration, issueReference, matchesToken,
   manualChat, modeSchema, parseMeta, referenceInput, sessionExpiry, simulatorAllowed, validSignature, type Mode,
 } from "./domain";
-import { ATTENDANTS_COLLECTION, ATTENDANTS_ID, nextAttendant } from "./attendants";
+import { ATTENDANTS_COLLECTION, ATTENDANTS_ID, nextAttendant, testContact } from "./attendants";
 
 export interface PresenceGuards {
   publicGuard: RequestHandler;
@@ -136,12 +136,16 @@ export function presenceRouter(db: Firestore, guards: PresenceGuards): Router {
       }
       let manualPhone: string | undefined;
       if (integration.modo === "manual") {
-        const turn = nextAttendant((await tx.get(attendants)).data(), integration.numero);
-        if (!turn) {
-          throw new ApiError(409, "confirmacao_manual", "Confirme a presença diretamente com a organização do evento.");
-        }
-        manualPhone = turn.numero;
-        if (turn.proximo !== undefined) {
+        const queue = (await tx.get(attendants)).data();
+        if (process.env.WHATSAPP_TEST_CONTACT === "true" && simulatorAllowed(process.env) && !process.env.RENDER) {
+          manualPhone = testContact(queue, integration.numero);
+          if (!manualPhone) throw new ApiError(409, "teste_indisponivel", "Contato de teste indisponível.");
+        } else {
+          const turn = nextAttendant(queue);
+          if (!turn) {
+            throw new ApiError(409, "confirmacao_manual", "Confirme a presença diretamente com a organização do evento.");
+          }
+          manualPhone = turn.numero;
           tx.update(attendants, { proximo: turn.proximo, atualizadoEm: new Date(now).toISOString() });
         }
       }

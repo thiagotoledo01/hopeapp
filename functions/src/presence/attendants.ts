@@ -11,36 +11,49 @@ const attendant = z.strictObject({
 });
 const queue = z.object({
   atendentes: z.array(z.unknown()).max(20).default([]),
-  proximo: z.number().int().nonnegative().optional(),
+  proximo: z.number().int().nonnegative().default(0),
 });
 
 export type Attendant = z.infer<typeof attendant>;
 
-/**
- * Lê a fila com tolerância: entradas inválidas são ignoradas para que um
- * número mal cadastrado não derrube as confirmações dos demais.
- */
+export function testContact(value: unknown, integrationNumber?: string) {
+  const config = z.object({ contatoTeste: attendant.optional() }).safeParse(value ?? {});
+  if (!config.success) return undefined;
+  const contact = config.data.contatoTeste;
+  return contact ? (contact.nome === 'Thiago' ? contact.numero : undefined) : integrationNumber;
+}
+
+const order = ['Marina', 'Alice', 'Beatriz'];
+
+/** A ordem não depende da posição dos contatos no cadastro privado. */
 export function attendantQueue(value: unknown): { atendentes: Attendant[]; proximo: number } | null {
   if (!value || typeof value !== 'object') return null;
   const parsed = queue.safeParse(value);
   if (!parsed.success) return null;
-  const atendentes = parsed.data.atendentes.flatMap((entry) => {
+  const entries = parsed.data.atendentes.flatMap((entry) => {
     const valid = attendant.safeParse(entry);
     return valid.success ? [valid.data] : [];
   });
-  return atendentes.length ? { atendentes, proximo: parsed.data.proximo ?? 0 } : null;
+  const atendentes: Attendant[] = [];
+  for (const nome of order) {
+    const matches = entries.filter(entry => entry.nome === nome);
+    if (matches.length !== 1) return null;
+    const selected = matches[0]!;
+    if (entries.some(entry => entry !== selected && entry.numero === selected.numero)) return null;
+    atendentes.push(selected);
+  }
+  return { atendentes, proximo: parsed.data.proximo };
 }
 
 export interface AttendantTurn {
   numero: string;
-  /** Próximo índice da fila; ausente quando a chamada usou o número de reserva. */
-  proximo?: number;
+  proximo: number;
 }
 
 /** Escolhe o próximo atendente e devolve o índice seguinte para a fila girar. */
-export function nextAttendant(value: unknown, fallback?: string): AttendantTurn | null {
+export function nextAttendant(value: unknown): AttendantTurn | null {
   const current = attendantQueue(value);
-  if (!current) return fallback ? { numero: fallback } : null;
+  if (!current) return null;
   const index = current.proximo % current.atendentes.length;
   return {
     numero: current.atendentes[index]!.numero,

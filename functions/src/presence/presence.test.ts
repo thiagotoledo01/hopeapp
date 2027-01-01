@@ -140,7 +140,7 @@ function memoryDb() {
 }
 
 test("presence HTTP contract: verification, signatures, authorized admins, concurrent counts, TTL and audit", async (t) => {
-  const env = ["NODE_ENV", "FUNCTIONS_EMULATOR", "GCLOUD_PROJECT", "WHATSAPP_MODE", "META_APP_SECRET", "META_WEBHOOK_VERIFY_TOKEN"] as const;
+  const env = ["NODE_ENV", "FUNCTIONS_EMULATOR", "GCLOUD_PROJECT", "WHATSAPP_MODE", "WHATSAPP_TEST_CONTACT", "META_APP_SECRET", "META_WEBHOOK_VERIFY_TOKEN"] as const;
   const previous = env.map((k) => [k, process.env[k]] as const);
   t.after(() => {
     for (const [k, value] of previous) {
@@ -278,6 +278,12 @@ test("presence HTTP contract: verification, signatures, authorized admins, concu
   const admin = { "x-test-admin": "admin-a" };
   process.env.WHATSAPP_MODE = "manual";
   documents.set("integracoes_whatsapp/admin-a", { numero: "551123456789" });
+  process.env.WHATSAPP_TEST_CONTACT = "true";
+  assert.equal((await post("/presencas/iniciar", { codigo: "event1" })).status, 409);
+  delete process.env.WHATSAPP_TEST_CONTACT;
+  const queueKey = "configuracoes/whatsapp_atendentes";
+  const queue = { atendentes: ["Marina", "Alice", "Beatriz"].map((nome, i) => ({ nome, numero: `1555010000${i+1}` })), proximo: 0 };
+  documents.set(queueKey, queue);
   const before = Date.now();
   const started = (await (await post("/presencas/iniciar", { codigo: "event1" })).json()).data;
   const manual = { codigo: "event1", referencia: started.referencia };
@@ -327,6 +333,7 @@ test("presence HTTP contract: verification, signatures, authorized admins, concu
   documents.set("eventos/event1", { ...event, quantidadeConfirmados: 0 });
   documents.delete(publicKey);
   documents.delete("integracoes_whatsapp/admin-a");
+  documents.delete(queueKey);
   process.env.WHATSAPP_MODE = "manual";
   assert.equal((await post("/presencas/iniciar", { codigo: "event1" })).status, 409);
   process.env.WHATSAPP_MODE = "simulado";
@@ -346,6 +353,11 @@ test("presence HTTP contract: verification, signatures, authorized admins, concu
   documents.set("integracoes_whatsapp/admin-a", { modo: "manual", numero: "551123456789" });
   documents.set("eventos/event1", { ...event, quantidadeConfirmados: 0, limiteParticipantes: 12 });
   documents.set(publicKey, { status: "publicado" });
+  process.env.WHATSAPP_TEST_CONTACT = "true";
+  const testRequest = await post("/presencas/iniciar", { codigo: "event1" });
+  assert.equal(new URL((await testRequest.json()).data.url).pathname, "/551123456789");
+  delete process.env.WHATSAPP_TEST_CONTACT;
+  documents.set(queueKey, queue);
   const burst = await Promise.all(Array.from({ length: 24 }, () => start()));
   assert.equal(new Set(burst).size, 24);
   const batch = await Promise.all(burst.flatMap(referencia => [

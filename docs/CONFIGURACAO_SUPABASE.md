@@ -129,7 +129,7 @@ Copy-Item apps/mobile/.env.supabase.example apps/mobile/.env
   on conflict (collection, id) do update set body = excluded.body;
   ```
 
-  O rodízio entre Beatriz, Alice e Marina fica em `configuracoes/whatsapp_atendentes`. Prefira **Table Editor → `hope_private` → `documents`** para preencher os números em particular, conforme [Fila de atendentes](WHATSAPP_ATENDENTES.md). O número do vínculo acima é apenas reserva quando a fila não estiver configurada.
+  O rodízio obrigatório entre Marina, Alice e Beatriz fica em `configuracoes/whatsapp_atendentes`. Prefira **Table Editor → `hope_private` → `documents`** para preencher os números em particular, conforme [Fila de atendentes](WHATSAPP_ATENDENTES.md). O número do vínculo acima é opcional no modo manual e fica reservado para testes locais.
 
 - **Oficial:** habilite Meta Cloud API, configure também `wabaId` e `phoneNumberId` no documento acima, declare `META_APP_SECRET` e `META_WEBHOOK_VERIFY_TOKEN` no servidor e ajuste `WHATSAPP_MODE=oficial`. A callback é `https://SUA_HOPE_API/api/v1/webhooks/whatsapp`. O [guia da Meta](CONFIGURACAO_WHATSAPP.md) continua útil para WABA e webhook; ignore os passos específicos do Firestore/Cloud Functions e use este tutorial para armazenamento e deploy.
 - **Deploy:** hospede o Node 22 em um serviço com egress PostgreSQL e HTTPS; há [`functions/Dockerfile.supabase`](../functions/Dockerfile.supabase) para build a partir da raiz (`docker build -f functions/Dockerfile.supabase -t hope-api .`). Defina as variáveis no gerenciador de segredos e `HOST=0.0.0.0` no contêiner. Publique `apps/admin-web/dist` em um host estático com fallback SPA, inclusive para `/recuperar`. Configure os apps para HTTPS antes de gerar o build de distribuição.
