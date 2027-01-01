@@ -9,7 +9,10 @@ import './styles.css';
 for (const [theme, colors] of Object.entries(tokens)) {
   for (const [name, color] of Object.entries(colors)) document.documentElement.style.setProperty(`--${theme}-${name}`, color);
 }
-createRoot(document.getElementById('root')!).render(<StrictMode><BrowserRouter><App /></BrowserRouter></StrictMode>);
+const root = createRoot(document.getElementById('root')!);
+root.render(window.self === window.top
+  ? <StrictMode><BrowserRouter><App /></BrowserRouter></StrictMode>
+  : <main className="center-screen">Abra o painel Hope diretamente no navegador.</main>);
 
 if (window.isSecureContext && 'serviceWorker' in navigator) {
   void navigator.serviceWorker.register('/hope-admin-sw.js').catch(() => {

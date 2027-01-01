@@ -1,7 +1,7 @@
 import { Tabs } from 'expo-router';
 import { Platform, Pressable, Text, View, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Icon, fonts, goldGradient, lift, type IconName } from '../../src/ui';
+import { Icon, Reveal, fonts, goldGradient, lift, type IconName } from '../../src/ui';
 import { usePrefs } from '../../src/state';
 import { RosaryIcon } from '../../src/rosary-icon';
 import { releaseWebFocus } from '../../src/navigation';
@@ -37,6 +37,9 @@ function FloatingTabBar({ state, navigation }: TabBarProps) {
         if (!tab) return null;
         const focused = state.index === index;
         const color = focused ? theme.onGold : theme.navInactive;
+        const icon = tab.name === 'oracao'
+          ? <RosaryIcon color={color} size={19} active={focused} />
+          : <Icon name={tab.icon} size={19} color={color} />;
         return <Pressable key={route.key} accessibilityRole="tab" accessibilityLabel={tab.title} accessibilityState={{ selected: focused }} onPress={() => {
           const event = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
           if (!focused && !event.defaultPrevented) {
@@ -45,9 +48,7 @@ function FloatingTabBar({ state, navigation }: TabBarProps) {
           }
         }} style={({ pressed }) => [{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 4, opacity: pressed ? 0.85 : 1 }]}>
           <View style={[{ width: '100%', height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', gap: 4 }, focused && goldGradient(), focused && lift(theme)]}>
-            {tab.name === 'oracao'
-              ? <RosaryIcon color={color} size={19} active={focused} />
-              : <Icon name={tab.icon} size={19} color={color} />}
+            {focused ? <Reveal compact>{icon}</Reveal> : icon}
             <Text style={{ fontFamily: fonts.sans, fontSize: 11, lineHeight: 16.5, fontWeight: focused ? '700' : '400', color }}>{tab.title}</Text>
           </View>
         </Pressable>;

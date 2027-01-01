@@ -8,6 +8,7 @@ service cloud.firestore {
 
       function isPublic() {
         return resource != null &&
+          (kind != 'eventos' || !resourceData().keys().hasAny(['quantidadeConfirmados', 'limiteParticipantes'])) &&
           (kind in ['avisos', 'eventos', 'perguntas', 'pocket', 'oracoes',
             'intencoes', 'novenas', 'galeria', 'notificacoes', 'liturgia']) &&
           (getStatus() == 'publicado' || (kind == 'eventos' && getStatus() == 'cancelado')) &&

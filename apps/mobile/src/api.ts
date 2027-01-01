@@ -36,7 +36,10 @@ export async function api<T>(path: string, options: { method?: string; body?: un
   if (options.body !== undefined) headers['Content-Type'] = 'application/json';
   if (options.token) headers.Authorization = `Bearer ${options.token}`;
   if (check) headers['X-Firebase-AppCheck'] = check;
-  const response = await fetch(`${base}${path}`, { method: options.method, headers, body: options.body === undefined ? undefined : JSON.stringify(options.body), signal: options.signal });
+  const response = await fetch(`${base}${path}`, {
+    ...(Platform.OS === 'web' ? { cache: 'no-store', redirect: 'error', credentials: 'omit' } as const : {}),
+    method: options.method, headers, body: options.body === undefined ? undefined : JSON.stringify(options.body), signal: options.signal,
+  });
   const payload = await response.json().catch(() => null);
   if (!response.ok) throw new ApiError(payload?.error?.message || 'Não foi possível concluir esta operação.', payload?.error?.code || 'HTTP_ERROR', response.status);
   return payload?.data as T;

@@ -156,7 +156,7 @@ test("presence HTTP contract: verification, signatures, authorized admins, concu
   const { db, documents } = memoryDb();
   documents.set("eventos/event1", event);
   const publicKey = "publicacoes/eventos/itens/event1";
-  documents.set(publicKey, { quantidadeConfirmados: 0 });
+  documents.set(publicKey, { status: "publicado" });
   documents.set("integracoes_whatsapp/admin-a", { modo: "oficial", wabaId, phoneNumberId, numero: "551123456789" });
   let publicCalls = 0;
   const app = express();
@@ -248,7 +248,7 @@ test("presence HTTP contract: verification, signatures, authorized admins, concu
   const received = await Promise.all([signed(payload(a), "keep"), signed(payload(a)), signed(payload(b, "wamid.B"))]);
   assert.ok(received.every((response) => response.status === 200));
   assert.equal(count(), 1);
-  assert.equal(publicCount(), 1);
+  assert.equal(publicCount(), undefined);
   const sameStatus = await Promise.all([a, a].map((referencia) => post("/presencas/status", { referencia })));
   assert.deepEqual(sameStatus.map((r) => r.status).sort(), [200, 404]);
   const aStatus = (await sameStatus.find((r) => r.ok)!.json()).data.status;
@@ -267,7 +267,7 @@ test("presence HTTP contract: verification, signatures, authorized admins, concu
   assert.equal((await post("/presencas/ajuste", adjustment)).status, 401);
   assert.equal((await post("/presencas/ajuste", adjustment, { "x-test-admin": "admin-b" })).status, 200);
   assert.equal(count(), 0);
-  assert.equal(publicCount(), 0);
+  assert.equal(publicCount(), undefined);
   const audit = [...documents].filter(([key]) => key.startsWith("auditoria/"));
   assert.equal(audit.length, 1);
   assert.equal(audit[0][1].administradorId, "admin-b");
@@ -309,7 +309,7 @@ test("presence HTTP contract: verification, signatures, authorized admins, concu
   assert.equal((await post("/presencas/manual", manual, admin)).status, 404);
   assert.equal((await post("/presencas/ajuste", adjustment, { "x-test-admin": "admin-b" })).status, 200);
   assert.equal(count(), 1);
-  assert.equal(publicCount(), 1);
+  assert.equal(publicCount(), undefined);
 
   documents.set("eventos/event1", { ...event, quantidadeConfirmados: 0 });
   const lateManual = { codigo: "event1", referencia: await start() };
@@ -345,7 +345,7 @@ test("presence HTTP contract: verification, signatures, authorized admins, concu
   process.env.WHATSAPP_MODE = "manual";
   documents.set("integracoes_whatsapp/admin-a", { modo: "manual", numero: "551123456789" });
   documents.set("eventos/event1", { ...event, quantidadeConfirmados: 0, limiteParticipantes: 12 });
-  documents.set(publicKey, { quantidadeConfirmados: 0 });
+  documents.set(publicKey, { status: "publicado" });
   const burst = await Promise.all(Array.from({ length: 24 }, () => start()));
   assert.equal(new Set(burst).size, 24);
   const batch = await Promise.all(burst.flatMap(referencia => [
@@ -355,5 +355,5 @@ test("presence HTTP contract: verification, signatures, authorized admins, concu
   assert.ok(batch.every(response => [200, 409].includes(response.status)));
   assert.equal(batch.filter(response => response.status === 200).length, 24);
   assert.equal(count(), 12);
-  assert.equal(publicCount(), 12);
+  assert.equal(publicCount(), undefined);
 });

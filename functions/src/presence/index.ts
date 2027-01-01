@@ -1,5 +1,5 @@
 import { Router, raw, type Request, type RequestHandler, type Response } from "express";
-import { Timestamp, type DocumentReference, type Firestore, type Transaction } from "firebase-admin/firestore";
+import { Timestamp, type Firestore } from "firebase-admin/firestore";
 import { z } from "zod";
 import { ApiError } from "../http";
 import {
@@ -112,7 +112,6 @@ export function presenceRouter(db: Firestore, guards: PresenceGuards): Router {
   const router = Router();
   const authorize = guards.authorize("presencas");
   const events = db.collection("eventos");
-  const publicEvents = db.collection("publicacoes/eventos/itens");
   const sessions = db.collection(SESSIONS);
   const processed = db.collection(PROCESSED);
   const integrations = db.collection(INTEGRATIONS);
@@ -229,7 +228,7 @@ export function presenceRouter(db: Firestore, guards: PresenceGuards): Router {
         return { error: rejected } as const;
       }
       const depois = event.quantidadeConfirmados + 1;
-      await writeCount(tx, eventRef, publicEvents.doc(codigo), depois);
+      tx.update(eventRef, { quantidadeConfirmados: depois });
       tx.update(sessionRef, { status: "confirmado" });
       tx.create(auditRef, {
         id: codigo, administradorId: uid, acao: "manual", recurso: "presencas",
@@ -259,7 +258,7 @@ export function presenceRouter(db: Firestore, guards: PresenceGuards): Router {
       if (event.limiteParticipantes != null && depois > event.limiteParticipantes) {
         throw new ApiError(409, "lotado", "A quantidade supera o limite do evento.");
       }
-      await writeCount(tx, eventRef, publicEvents.doc(codigo), depois);
+      tx.update(eventRef, { quantidadeConfirmados: depois });
       tx.create(auditRef, {
         id: codigo, administradorId: uid, acao: "ajuste", recurso: "presencas", motivo,
         antes: event.quantidadeConfirmados, depois, assinatura, data: new Date().toISOString(),
@@ -306,7 +305,7 @@ export function presenceRouter(db: Firestore, guards: PresenceGuards): Router {
       if (session.expiraEm.toMillis() <= now) return;
       const rejected = closingReason(event.data, now);
       if (!rejected) {
-        await writeCount(tx, eventRef, publicEvents.doc(session.codigo), event.data.quantidadeConfirmados + 1);
+        tx.update(eventRef, { quantidadeConfirmados: event.data.quantidadeConfirmados + 1 });
       }
       tx.update(sessionRef, { status: rejected ?? "confirmado" });
       tx.create(processedRef, { expiraEm: Timestamp.fromMillis(now + MESSAGE_TTL_MS) });
@@ -337,13 +336,6 @@ export function presenceRouter(db: Firestore, guards: PresenceGuards): Router {
   });
 
   return router;
-}
-
-async function writeCount(tx: Transaction, eventRef: DocumentReference, publicRef: DocumentReference, count: number) {
-  const publication = await tx.get(publicRef);
-  const update = { quantidadeConfirmados: count };
-  tx.update(eventRef, update);
-  if (publication.exists) tx.update(publicRef, update);
 }
 
 function repeatResult(existing: FirebaseFirestore.DocumentData, assinatura: string) {
