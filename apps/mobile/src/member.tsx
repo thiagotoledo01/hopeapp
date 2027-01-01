@@ -109,6 +109,9 @@ export function ResourceList({ resource, embedded = false, pocketDay }: { resour
   const [search, setSearch] = useState('');
   const [q, setQ] = useState('');
   useEffect(() => {
+    if (resource === 'notificacoes' && Platform.OS === 'web') void navigator.clearAppBadge?.().catch(() => {});
+  }, [resource]);
+  useEffect(() => {
     if (resource !== 'perguntas') return;
     const timer = setTimeout(() => setQ(search.trim()), 280);
     return () => clearTimeout(timer);

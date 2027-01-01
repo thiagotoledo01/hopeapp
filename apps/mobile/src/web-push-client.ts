@@ -39,6 +39,7 @@ async function sync(subscription: PushSubscription, segredo: string) {
 }
 export async function setWebPush(enabled: boolean) {
   if (enabled) {
+    if (Notification.permission === 'denied') throw new Error('Avisos bloqueados. Nas configurações do aparelho ou do navegador, permita notificações para o Hope e tente de novo.');
     if (!configured) throw new Error('As notificações ainda estão carregando. Tente novamente.');
     // A inscrição deve começar no clique, antes de qualquer requisição à API.
     const subscription = await configured.worker.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: configured.key });
@@ -47,11 +48,24 @@ export async function setWebPush(enabled: boolean) {
     const segredo = secret();
     if (segredo) await api('/push/desativar', { method: 'POST', body: { segredo } });
     localStorage.removeItem(deviceKey);
+    await navigator.clearAppBadge?.().catch(() => {});
     if (pushSupported()) {
       const subscription = await (await registerHopeWorker()).pushManager.getSubscription();
       await subscription?.unsubscribe();
     }
   }
+}
+
+export async function testNotification() {
+  if (!pushSupported() || Notification.permission !== 'granted') {
+    throw new Error('Permita as notificações do Hope nas configurações do aparelho ou do navegador.');
+  }
+  const worker = await registerHopeWorker();
+  await worker.showNotification('Hope · Aviso de teste', {
+    body: 'Tudo pronto! Os avisos do Hope vão aparecer aqui.',
+    icon: '/hope-notification.png', badge: '/hope-badge.png', lang: 'pt-BR',
+    tag: 'hope-teste', data: { path: '/conteudo/notificacoes' },
+  });
 }
 export async function webSchedule(title:string, body:string, date:Date) {
   const segredo = secret();

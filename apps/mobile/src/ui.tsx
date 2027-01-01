@@ -186,7 +186,9 @@ function Backdrop({ theme, variant }: { theme: Theme; variant: ScreenVariant }) 
   return <View pointerEvents="none" aria-hidden style={[StyleSheet.absoluteFill, glow]} />;
 }
 
+export const InstallSlot = createContext<ReactNode>(null);
 export function Screen({ title, subtitle, children, back = false, admin = false, settings = false, hideNotifications = false, tone, tabbed = false, variant, titleSize, subtitleSize }: { title?: string; subtitle?: string; children: ReactNode; back?: boolean; admin?: boolean; settings?: boolean; hideNotifications?: boolean; tone?: MemberTone; tabbed?: boolean; hero?: { kicker: string; icon: IconName; color?: TileColor }; variant?: ScreenVariant; titleSize?: number; subtitleSize?: number }) {
+  const install = useContext(InstallSlot);
   const { theme, prefsReady, update } = usePrefs();
   const pageHeading = useRef<ComponentRef<typeof Text>>(null);
   const webHeading = Platform.OS === 'web' ? { tabIndex: -1 as const } : {};
@@ -220,6 +222,7 @@ export function Screen({ title, subtitle, children, back = false, admin = false,
           <Text ref={pageHeading} {...webHeading} accessibilityRole="header" style={{ color: theme.text, fontSize: headingSize, lineHeight: Math.round(headingSize * 1.05), fontFamily: fonts.serif, fontWeight: '600', textAlign: 'center' }}>{title}</Text>
           {!!subtitle && <Text style={{ marginTop: -4, color: theme.muted, fontSize: subSize, lineHeight: Math.round(subSize * 1.375), fontFamily: fonts.serif, fontStyle: 'italic', fontWeight: '500', textAlign: 'center' }}>{subtitle}</Text>}
         </View>}
+        {!admin && install}
         <Reveal style={{ gap: 20 }}>{children}</Reveal>
       </View>
     </ScrollView>

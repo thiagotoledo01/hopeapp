@@ -3,7 +3,6 @@ import { dateOf, displayDate, field, titleOf } from '../../src/api';
 import { ContentRow, itemId, publicPath, rows, todayKey, useList } from '../../src/member';
 import { Group, Reveal, Row, Screen, SectionHeading, fonts } from '../../src/ui';
 import { WordCard } from '../../src/word-card';
-import { InstallHint } from '../../src/install-hint';
 import { ReleaseNotice } from '../../src/release-notice';
 import { usePrefs } from '../../src/state';
 import { router } from '../../src/navigation';
@@ -37,7 +36,6 @@ export default function Home() {
       <Row title="Avisos" subtitle={noticeSubtitle} style={styles.cardRow} onPress={() => router.push(publicPath('avisos'))} />
     </Group>
     <ReleaseNotice />
-    <InstallHint />
     {important.length > 0 && <Reveal delay={90} style={{ gap: 12 }}>
       <SectionHeading title="Avisos importantes" />
       {important.map((item) => <ContentRow resource="avisos" key={item.id} item={item} />)}
