@@ -1,42 +1,46 @@
 import { Link } from 'expo-router';
-import { View } from 'react-native';
-import { memberTones, type MemberTone } from '../src/member-tones';
+import { StyleSheet, Text, View } from 'react-native';
 import { usePrefs } from '../src/state';
-import { Card, Copy, Icon, Kicker, Screen } from '../src/ui';
+import { Card, Copy, Kicker, Screen, fonts } from '../src/ui';
 
 const ideas = ['Thiago', 'Marina', 'Beatriz', 'Alice', 'Rodrigo', 'Lorenzo', 'Luigi'];
-const colors: MemberTone[] = ['cyan', 'purple', 'lime', 'amber'];
+const chipColors = ['#22D3EE', '#A855F7', '#84CC16', '#F59E0B'];
+const barColors = ['#22D3EE', '#A855F7', '#A3E635', '#FBBF24'];
 
 export default function Credits() {
   const { theme } = usePrefs();
-  return <Screen title="Créditos do app" subtitle="Quem contribuiu para a criação do Hope App." back tone="amber" hero={{ kicker: 'FEITO EM COMUNIDADE', icon: 'heart-outline', color: 'amber' }}>
-    <Card>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        <Icon name="bulb-outline" color={memberTones.amber[theme.dark ? 'dark' : 'light']} size={20} />
-        <Kicker color={memberTones.amber[theme.dark ? 'dark' : 'light']}>IDEIAS DO APP</Kicker>
-      </View>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+  return <Screen title="Créditos do app" subtitle="Quem contribuiu para a criação do Hope App" back variant="credits">
+    <View aria-hidden style={{ flexDirection: 'row', gap: 8, marginTop: -8 }}>
+      {barColors.map((color, index) => <View key={`${color}-${index}`} style={{ flex: 1, height: 3, borderRadius: 999, backgroundColor: color }} />)}
+    </View>
+    <Card style={{ alignItems: 'center', paddingVertical: 24 }}>
+      <Kicker center>IDEIAS DO APP</Kicker>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8 }}>
         {ideas.map((name, index) => {
-          const color = memberTones[colors[index % colors.length] ?? 'cyan'];
-          return <View key={name} style={{ borderRadius: 12, paddingHorizontal: 11, paddingVertical: 7, backgroundColor: `${color.bright}${theme.dark ? '32' : '44'}` }}>
-            <Copy size={15} color={color[theme.dark ? 'dark' : 'light']} bold>{name}</Copy>
+          const color = chipColors[index % chipColors.length]!;
+          return <View key={name} style={[styles.chip, { borderColor: color }]}>
+            <Text style={{ color: theme.text, fontFamily: fonts.serif, fontSize: 19.5, lineHeight: 29, fontWeight: '600' }}>{name}</Text>
           </View>;
         })}
       </View>
     </Card>
-    <Card>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        <Icon name="code-slash-outline" color={memberTones.cyan[theme.dark ? 'dark' : 'light']} size={20} />
-        <Kicker color={memberTones.cyan[theme.dark ? 'dark' : 'light']}>PROGRAMAÇÃO DO SITE</Kicker>
-      </View>
-      <Copy size={22} bold>Thiago</Copy>
+    <Card style={{ alignItems: 'center', paddingVertical: 24, gap: 4 }}>
+      <Kicker center>PROGRAMAÇÃO DO SITE</Kicker>
+      <Text style={{ color: theme.text, fontFamily: fonts.serif, fontSize: 33, lineHeight: 40, fontWeight: '700', letterSpacing: -0.2, textAlign: 'center' }}>Thiago</Text>
     </Card>
-    <Card>
+    <Card style={{ gap: 6, paddingVertical: 24 }}>
       <Kicker>IMAGEM SACRA</Kicker>
-      <Copy bold>Nossa Senhora Aparecida</Copy>
-      <Copy size={13} muted>Foto de Jaqueline Moia, Wikimedia Commons. Recorte e adaptação para o cartão, sob a mesma licença CC BY-SA 4.0.</Copy>
-      <Link href="https://commons.wikimedia.org/wiki/File:Imagem_de_Nossa_Senhora_Aparecida.png"><Copy color={theme.accent}>Ver foto original</Copy></Link>
-      <Link href="https://creativecommons.org/licenses/by-sa/4.0/"><Copy color={theme.accent}>Ver licença da foto</Copy></Link>
+      <Text style={{ color: theme.text, fontFamily: fonts.serif, fontSize: 22, lineHeight: 28, fontWeight: '600' }}>Nossa Senhora Aparecida</Text>
+      <Copy size={14.5} muted style={{ lineHeight: 22 }}>Foto de Jaqueline Moia, Wikimedia Commons. Recorte e adaptação para o cartão, sob a mesma licença CC BY-SA 4.0.</Copy>
+      <View style={{ gap: 6, paddingTop: 4 }}>
+        <Link href="https://commons.wikimedia.org/wiki/File:Imagem_de_Nossa_Senhora_Aparecida.png"><Text style={[styles.link, { color: theme.goldText }]}>Ver foto original</Text></Link>
+        <Link href="https://creativecommons.org/licenses/by-sa/4.0/"><Text style={[styles.link, { color: theme.goldText }]}>Ver licença da foto</Text></Link>
+      </View>
     </Card>
   </Screen>;
 }
+
+const styles = StyleSheet.create({
+  chip: { borderWidth: 1.5, borderRadius: 999, paddingHorizontal: 17, paddingVertical: 3, alignItems: 'center', justifyContent: 'center' },
+  link: { fontFamily: fonts.sans, fontSize: 13.5, lineHeight: 21, fontWeight: '700' },
+});

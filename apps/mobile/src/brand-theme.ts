@@ -1,9 +1,8 @@
 /**
- * Tema visual do Hope App — "Cores da Logo, edição sóbria".
+ * Tema visual do Hope App — vitral, ouro e serifa.
  *
- * Mantém a base editorial do app (papel creme, cartões brancos, bordas finas,
- * sombra suave e tipografia do sistema) e usa ciano, violeta, verde e âmbar da
- * marca em detalhes pontuais, datas em degradê e cartões de destaque.
+ * Base creme no claro e roxo profundo no escuro, cartões com borda dourada fina,
+ * tipografia serifada nos títulos e detalhes em degradê dourado.
  */
 export type BrandPalette = {
   dark: boolean;
@@ -30,6 +29,22 @@ export type BrandPalette = {
   popText: string;
   /** Verde suave para pequenos realces. */
   acid: string;
+  /** Texto dourado legível para olhos, setas e sobre-títulos. */
+  goldText: string;
+  /** Borda fina dos cartões. */
+  cardBorder: string;
+  /** Divisórias internas de listas. */
+  divider: string;
+  /** Contorno dos botões circulares do cabeçalho. */
+  headerRing: string;
+  /** Traço do ícone dentro dos anéis coloridos. */
+  ringInk: string;
+  /** Texto sobre o degradê dourado. */
+  onGold: string;
+  /** Barra inferior flutuante. */
+  navSurface: string;
+  navBorder: string;
+  navInactive: string;
 };
 
 export const brandLight: BrandPalette = {
@@ -42,9 +57,9 @@ export const brandLight: BrandPalette = {
   red: '#912C67',
   bg: '#FBF8F2',
   surface: '#FFFFFF',
-  line: '#E9E2EE',
-  text: '#1E1330',
-  muted: '#5B5368',
+  line: '#EFE6D8',
+  text: '#1E1237',
+  muted: '#5F5475',
   accent: '#5B21B6',
   onAccent: '#FFFFFF',
   soft: '#F3ECFB',
@@ -55,6 +70,15 @@ export const brandLight: BrandPalette = {
   pop: '#F6B64F',
   popText: '#2A1250',
   acid: '#DCEFD0',
+  goldText: '#895700',
+  cardBorder: '#DFCFB0',
+  divider: '#ECE3D6',
+  headerRing: '#DFCFB0',
+  ringInk: '#895700',
+  onGold: '#1A1029',
+  navSurface: '#FFFFFF',
+  navBorder: '#DFCFB0',
+  navInactive: '#5F5475',
 };
 
 export const brandDark: BrandPalette = {
@@ -66,10 +90,10 @@ export const brandDark: BrandPalette = {
   green: '#A8E278',
   red: '#F2A3D7',
   bg: '#0E0917',
-  surface: '#1A1326',
-  line: '#2F2542',
-  text: '#F8F6FC',
-  muted: '#B9B7CB',
+  surface: '#130F1B',
+  line: 'rgba(231, 198, 139, 0.16)',
+  text: '#FAF9FD',
+  muted: '#CEC5E1',
   accent: '#CD99ED',
   onAccent: '#21102E',
   soft: '#312047',
@@ -80,6 +104,15 @@ export const brandDark: BrandPalette = {
   pop: '#FFC66B',
   popText: '#21102E',
   acid: '#C4F884',
+  goldText: '#F0D592',
+  cardBorder: 'rgba(211,187,138,0.4)',
+  divider: 'rgba(255,255,255,0.14)',
+  headerRing: 'rgba(211,187,138,0.4)',
+  ringInk: '#F0D592',
+  onGold: '#1A1029',
+  navSurface: 'rgba(28,20,45,0.6)',
+  navBorder: 'rgba(211,187,138,0.4)',
+  navInactive: '#CEC5E1',
 };
 
 export const brandPalette = (isDark: boolean): BrandPalette => (isDark ? brandDark : brandLight);

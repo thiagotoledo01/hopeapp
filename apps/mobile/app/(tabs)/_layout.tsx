@@ -1,30 +1,68 @@
 import { Tabs } from 'expo-router';
-import { Platform, View, type ViewStyle } from 'react-native';
+import { Platform, Pressable, Text, View, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Icon, lift, type IconName } from '../../src/ui';
+import { Icon, fonts, goldGradient, lift, type IconName } from '../../src/ui';
 import { usePrefs } from '../../src/state';
 import { RosaryIcon } from '../../src/rosary-icon';
 import { releaseWebFocus } from '../../src/navigation';
-import { memberTones, type MemberTone } from '../../src/member-tones';
 
-const tabs: [string, string, IconName, IconName, MemberTone][] = [
-  ['index', 'Início', 'home', 'home-outline', 'cyan'], ['oracao', 'Oração', 'book', 'book-outline', 'purple'],
-  ['agenda', 'Agenda', 'calendar', 'calendar-outline', 'lime'], ['pocket', 'Pocket', 'layers', 'layers-outline', 'amber'],
-  ['mais', 'Mais', 'grid', 'grid-outline', 'cyan'],
+const tabs: { name: string; title: string; icon: IconName }[] = [
+  { name: 'index', title: 'Início', icon: 'home-outline' },
+  { name: 'oracao', title: 'Oração', icon: 'book-outline' },
+  { name: 'agenda', title: 'Agenda', icon: 'calendar-outline' },
+  { name: 'pocket', title: 'Pocket', icon: 'layers-outline' },
+  { name: 'mais', title: 'Mais', icon: 'grid-outline' },
 ];
-export default function MemberTabs() {
+
+type TabBarProps = {
+  state: { index: number; routes: { key: string; name: string }[] };
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  navigation: { emit: (event: any) => any; navigate: (...args: any[]) => void };
+};
+
+function FloatingTabBar({ state, navigation }: TabBarProps) {
   const { theme } = usePrefs();
   const { bottom } = useSafeAreaInsets();
-  // Barra em pílula, como no app oficial; o ícone ativo ganha o tom da marca.
-  const floating: ViewStyle = {
-    position: 'absolute', left: 14, right: 14, bottom: Math.max(bottom, 10) + 4, height: 66, paddingTop: 6, paddingBottom: 6, paddingHorizontal: 6,
-    borderRadius: 33, borderWidth: 1, borderColor: theme.line, backgroundColor: theme.surface,
-    ...(Platform.OS === 'web' ? ({ maxWidth: 560, marginHorizontal: 'auto' } as ViewStyle) : {}),
+  const bar: ViewStyle = {
+    width: '100%', maxWidth: 448, alignSelf: 'center', height: 68, paddingHorizontal: 8,
+    flexDirection: 'row', alignItems: 'center', borderRadius: 34, borderWidth: 1,
+    borderColor: theme.navBorder, backgroundColor: theme.navSurface,
+    ...(Platform.OS === 'web' ? ({ backdropFilter: 'blur(24px)' } as ViewStyle) : theme.dark ? { backgroundColor: '#1C142D' } : {}),
     ...lift(theme, 2),
   };
-  return <Tabs screenListeners={({ navigation }) => ({ tabPress: () => { if (!navigation.isFocused()) releaseWebFocus(); } })} screenOptions={{ headerShown: false, tabBarActiveTintColor: theme.accent, tabBarInactiveTintColor: theme.muted, tabBarStyle: floating, tabBarLabelStyle: { fontSize: 11, fontWeight: '800', marginBottom: 2 }, sceneStyle: { backgroundColor: theme.bg } }}>
-    {tabs.map(([name, title, on, off, tone]) => <Tabs.Screen key={name} name={name} options={{ title, tabBarAccessibilityLabel: title, tabBarActiveTintColor: memberTones[tone][theme.dark ? 'dark' : 'light'], tabBarIcon: ({ focused, color }) => <View style={{ width: 52, height: 30, alignItems: 'center', justifyContent: 'center', borderRadius: 18, backgroundColor: focused ? `${memberTones[tone].bright}${theme.dark ? '38' : '5C'}` : 'transparent' }}>
-      {name === 'oracao' ? <RosaryIcon color={color} size={23} active={focused} /> : <Icon name={focused ? on : off} size={21} color={color} />}
-    </View> }} />)}
+  return <View pointerEvents="box-none" style={{ position: 'absolute', left: 16, right: 16, bottom: Math.max(bottom, 14) }}>
+    <View style={bar}>
+      {state.routes.map((route, index) => {
+        const tab = tabs.find((item) => item.name === route.name);
+        if (!tab) return null;
+        const focused = state.index === index;
+        const color = focused ? theme.onGold : theme.navInactive;
+        return <Pressable key={route.key} accessibilityRole="tab" accessibilityLabel={tab.title} accessibilityState={{ selected: focused }} onPress={() => {
+          const event = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
+          if (!focused && !event.defaultPrevented) {
+            releaseWebFocus();
+            navigation.navigate(route.name);
+          }
+        }} style={({ pressed }) => [{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 4, opacity: pressed ? 0.85 : 1 }]}>
+          <View style={[{ width: '100%', height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', gap: 4 }, focused && goldGradient(), focused && lift(theme)]}>
+            {tab.name === 'oracao'
+              ? <RosaryIcon color={color} size={19} active={focused} />
+              : <Icon name={tab.icon} size={19} color={color} />}
+            <Text style={{ fontFamily: fonts.sans, fontSize: 11, lineHeight: 16.5, fontWeight: focused ? '700' : '400', color }}>{tab.title}</Text>
+          </View>
+        </Pressable>;
+      })}
+    </View>
+  </View>;
+}
+
+export default function MemberTabs() {
+  const { theme } = usePrefs();
+  return <Tabs
+    screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: theme.bg } }}
+    screenListeners={{ tabPress: () => { releaseWebFocus(); } }}
+    tabBar={(props) => <FloatingTabBar state={props.state} navigation={props.navigation} />}
+  >
+    {tabs.map((tab) => <Tabs.Screen key={tab.name} name={tab.name} options={{ title: tab.title, tabBarAccessibilityLabel: tab.title }} />)}
   </Tabs>;
 }
