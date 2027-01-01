@@ -6,6 +6,7 @@ import { Button, Card, Copy, Group, Kicker, Row, Screen, fonts, goldGradient } f
 import { privacy } from '../src/privacy';
 import { useNotificationSettings } from '../src/use-notification-settings';
 import { APP_VERSION } from '../src/releases';
+import { NotificationTest } from '../src/install-hint';
 
 const modes = { Claro: 'light', Escuro: 'dark' } as const;
 export default function Settings() {
@@ -40,6 +41,7 @@ export default function Settings() {
       <Row title="Novidades do app" subtitle="Histórico de versões" icon="sparkles-outline" ring="greenCyan" onPress={() => router.push('/novidades')} />
       <Row title="Sobre o Hope App" subtitle={`Versão ${APP_VERSION}`} icon="information-circle-outline" ring="blueCyan" onPress={() => setInfo(info === 'about' ? '' : 'about')} />
     </Group>
+    {prefs.notifications && <NotificationTest />}
     {(!!pushMessage || !!message) && <View style={{ gap: 10 }}>
       {!!pushMessage && <Copy muted size={13.5} center>{pushMessage}</Copy>}
       {!!pushMessage && !pushReady && <Button label="Tentar carregar avisos" variant="secondary" onPress={retry} />}

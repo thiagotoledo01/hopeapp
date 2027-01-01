@@ -13,7 +13,7 @@ import {automaticNovena,automaticNovenas} from './novenas';
 const publicResources=['avisos','eventos','perguntas','pocket','oracoes','intencoes','novenas','galeria','notificacoes','liturgia'];
 const publicFields:Record<string,readonly string[]>={
   avisos:['titulo','descricao','categoria','cor','autor','prioridade','fixado','publicadoEm','expiraEm','eventoCodigo','confirmacaoHabilitada'],
-  eventos:['titulo','descricao','imagem','codigo','categoria','atividade','data','horario','inicioEm','local','responsavel','limiteParticipantes','prazoConfirmacao','confirmacaoHabilitada','quantidadeConfirmados'],
+  eventos:['titulo','descricao','imagem','codigo','categoria','atividade','data','horario','inicioEm','local','responsavel','prazoConfirmacao','confirmacaoHabilitada'],
   perguntas:['texto','categoria','resposta'],
   pocket:['titulo','descricao','imagem','tema','data','pregador','condutor','topicos','referencias','frases','reflexao','recados','galeriaUrl'],
   oracoes:['titulo','descricao','imagem','categoria','texto'],
@@ -51,6 +51,14 @@ const eventRemoved=(row:DocumentData|undefined)=>row?.status==='excluido';
 const authorizedFor=(admin:Admin,p:string)=>admin.role==='superadministrador'||admin.permissoes.includes(p as never);
 type Answer = {id:string;texto:string;status:'pendente'|'publicado';criadoEm:string};
 const answersOf=(row:DocumentData):Answer[]=>Array.isArray(row.respostasComunidade)?row.respostasComunidade:[];
+function publicItem(resource:string,row:DocumentData){
+  // Projeções antigas também passam pela lista de campos permitidos.
+  if(resource==='eventos'){
+    const fields=[...publicFields.eventos,'id','status','criadoEm','atualizadoEm','diaCalendario'];
+    return Object.fromEntries(fields.filter(key=>row[key]!==undefined).map(key=>[key,row[key]]));
+  }
+  return simplify(resource,row);
+}
 function simplify(resource:string,row:DocumentData){
   if(resource==='avisos'){
     const {imagem,imagemUrl,capa,...rest}=row;
@@ -404,7 +412,7 @@ export function contentRouter(db:Firestore,guard:ReturnType<typeof guards>,runti
     }
     const data=(await projection(db,resource,id).get()).data();
     if(!data||!canRead(resource,data)||(requested==='hope-fit'&&data.categoria!=='Hope Fit')) throw notFound();
-    ok(res,simplify(resource,{...serialize(data),id}));
+    ok(res,publicItem(resource,{...serialize(data),id}));
   });
   r.get('/:resource',guard.publicGuard,async(req,res)=>{
     const requested=String(req.params.resource),resource=storageResource(requested);
@@ -415,7 +423,7 @@ export function contentRouter(db:Firestore,guard:ReturnType<typeof guards>,runti
         const {respostasComunidade,...summary}=row;
         return {...summary,quantidadeRespostasComunidade:Array.isArray(respostasComunidade)?respostasComunidade.length:0};
       }
-      return simplify(resource,row);
+      return publicItem(resource,row);
     })});
   });
   return r;

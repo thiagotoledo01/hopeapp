@@ -132,6 +132,9 @@ export async function api<T>(path: string, options: { method?: string; body?: un
   }
   if(!idToken) throw new Error('Entre novamente para continuar.');
   const response = await fetch(`${base}${path}`, {
+    cache: 'no-store',
+    redirect: 'error',
+    credentials: 'omit',
     signal: options.signal,
     method: options.method ?? 'GET',
     headers: {

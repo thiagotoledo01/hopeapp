@@ -353,6 +353,7 @@ test('Migração PostgreSQL e Hope API no modo Supabase',async t=>{
   const listed=await call('/eventos?de=2099-01-01&ate=2099-12-31');
   assert.equal(listed.body.data.items[0].codigo,code);
   assert.equal(listed.body.data.items[0].administradorId,undefined);
+  assert.equal(listed.body.data.items[0].quantidadeConfirmados,undefined);
   await db.collection('administradores').doc(ordinary).update({permissoes:['presencas']});
   await db.collection('integracoes_whatsapp').doc(uid).set({modo:'manual',numero:'15550102030',ativo:true});
   await db.collection('configuracoes').doc('whatsapp_atendentes').set({
@@ -388,7 +389,18 @@ test('Migração PostgreSQL e Hope API no modo Supabase',async t=>{
   assert.equal(repeated.status,200);
   assert.equal(repeated.body.data.quantidadeConfirmados,1);
   const actual=await call(`/eventos/${code}`);
-  assert.equal(actual.body.data.quantidadeConfirmados,1);
+  assert.equal(actual.body.data.codigo,code);
+  assert.equal(actual.body.data.quantidadeConfirmados,undefined);
+  const mirror=db.collection('publicacoes').doc('eventos').collection('itens').doc(code);
+  assert.equal((await mirror.get()).data()?.quantidadeConfirmados,undefined);
+  await mirror.update({quantidadeConfirmados:1,limiteParticipantes:10});
+  const legacy=(await call(`/eventos/${code}`)).body.data;
+  assert.equal(legacy.codigo,code);
+  assert.equal(legacy.quantidadeConfirmados,undefined);
+  assert.equal(legacy.limiteParticipantes,undefined);
+  assert.equal((await call('/eventos?de=2099-01-01&ate=2099-12-31')).body.data.items[0].quantidadeConfirmados,undefined);
+  const adminList=await call('/admin/presencas','GET',undefined,'normal-fixture');
+  assert.equal(adminList.body.data.items.find((row:{id:string})=>row.id===code).quantidadeConfirmados,1);
   assert.equal((await call('/presencas/status','POST',{referencia})).body.data.status,'confirmado');
   assert.equal((await call('/presencas/status','POST',{referencia})).status,404);
   const {status}=await call('/sugestoes','POST',{texto:'Uma atividade de acolhimento.'});

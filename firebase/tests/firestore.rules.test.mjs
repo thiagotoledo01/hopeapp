@@ -37,6 +37,7 @@ const entry = (resource, name) => `${resource}/${uid(name)}`;
 
 const paths = {
   publishedEvent: entry(events, "published"),
+  legacyEvent: entry(events, "legacy"),
   canceledEvent: entry(events, "canceled"),
   draftEvent: entry(events, "draft"),
   privateEvent: entry(events, "private"),
@@ -70,7 +71,8 @@ const day = 86_400_000;
 const past = Timestamp.fromMillis(now - day);
 const future = Timestamp.fromMillis(now + day);
 const fixtures = {
-  [paths.publishedEvent]: { status: "publicado", quantidadeConfirmados: 0 },
+  [paths.publishedEvent]: { status: "publicado" },
+  [paths.legacyEvent]: { status: "publicado", quantidadeConfirmados: 0 },
   [paths.canceledEvent]: { status: "cancelado" },
   [paths.draftEvent]: { status: "rascunho" },
   [paths.privateEvent]: { status: "privado" },
@@ -167,6 +169,7 @@ for (const [name, context] of Object.entries(actors)) {
 
       for (const path of [
         paths.draftEvent,
+        paths.legacyEvent,
         paths.privateEvent,
         paths.archivedEvent,
         paths.missingStatusEvent,

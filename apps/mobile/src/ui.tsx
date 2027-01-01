@@ -132,18 +132,22 @@ export function Kicker({ children, color, center, style }: { children: ReactNode
   return <Text style={[{ color: tone, fontSize: 11.52, lineHeight: 16, fontFamily: fonts.sans, fontWeight: '400', letterSpacing: 3.92, textTransform: 'uppercase' }, center && { textAlign: 'center' }, style]}>{children}</Text>;
 }
 /** Entrada suave (fade + subida). Respeita "reduzir movimento" do sistema. */
-export function Reveal({ children, delay = 0, style }: { children: ReactNode; delay?: number; style?: ViewStyle }) {
-  const progress = useRef(new Animated.Value(0)).current;
+export function Reveal({ children, delay = 0, style, compact = false }: { children: ReactNode; delay?: number; style?: ViewStyle; compact?: boolean }) {
+  const progress = useRef(new Animated.Value(1)).current;
   useEffect(() => {
     let alive = true;
-    AccessibilityInfo.isReduceMotionEnabled().catch(() => false).then((reduce) => {
-      if (!alive) return;
-      if (reduce) { progress.setValue(1); return; }
-      Animated.timing(progress, { toValue: 1, duration: 420, delay, easing: Easing.out(Easing.cubic), useNativeDriver: Platform.OS !== 'web' }).start();
+    AccessibilityInfo.isReduceMotionEnabled().catch(() => true).then((reduce) => {
+      if (!alive || reduce) return;
+      progress.setValue(0);
+      Animated.timing(progress, { toValue: 1, duration: compact ? 150 : 230, delay: Math.min(delay, 70), easing: Easing.out(Easing.cubic), isInteraction: false, useNativeDriver: Platform.OS !== 'web' }).start();
     });
-    return () => { alive = false; };
-  }, [delay, progress]);
-  return <Animated.View style={[style, { opacity: progress, transform: [{ translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [16, 0] }) }] }]}>{children}</Animated.View>;
+    return () => { alive = false; progress.stopAnimation(); };
+  }, [delay, progress, compact]);
+  const range = [0, 1];
+  return <Animated.View style={[style, {
+    opacity: progress.interpolate({ inputRange: range, outputRange: [compact ? 0.8 : 0.65, 1] }),
+    transform: [{ translateY: progress.interpolate({ inputRange: range, outputRange: [compact ? 3 : 7, 0] }) }],
+  }]}>{children}</Animated.View>;
 }
 /** Título de seção centralizado entre filetes finos, como nas referências. */
 export function SectionHeading({ title, kicker, action, onAction }: { title: string; kicker?: string; action?: string; onAction?: () => void; dot?: string }) {
@@ -182,7 +186,9 @@ function Backdrop({ theme, variant }: { theme: Theme; variant: ScreenVariant }) 
   return <View pointerEvents="none" aria-hidden style={[StyleSheet.absoluteFill, glow]} />;
 }
 
+export const InstallSlot = createContext<ReactNode>(null);
 export function Screen({ title, subtitle, children, back = false, admin = false, settings = false, hideNotifications = false, tone, tabbed = false, variant, titleSize, subtitleSize }: { title?: string; subtitle?: string; children: ReactNode; back?: boolean; admin?: boolean; settings?: boolean; hideNotifications?: boolean; tone?: MemberTone; tabbed?: boolean; hero?: { kicker: string; icon: IconName; color?: TileColor }; variant?: ScreenVariant; titleSize?: number; subtitleSize?: number }) {
+  const install = useContext(InstallSlot);
   const { theme, prefsReady, update } = usePrefs();
   const pageHeading = useRef<ComponentRef<typeof Text>>(null);
   const webHeading = Platform.OS === 'web' ? { tabIndex: -1 as const } : {};
@@ -216,6 +222,7 @@ export function Screen({ title, subtitle, children, back = false, admin = false,
           <Text ref={pageHeading} {...webHeading} accessibilityRole="header" style={{ color: theme.text, fontSize: headingSize, lineHeight: Math.round(headingSize * 1.05), fontFamily: fonts.serif, fontWeight: '600', textAlign: 'center' }}>{title}</Text>
           {!!subtitle && <Text style={{ marginTop: -4, color: theme.muted, fontSize: subSize, lineHeight: Math.round(subSize * 1.375), fontFamily: fonts.serif, fontStyle: 'italic', fontWeight: '500', textAlign: 'center' }}>{subtitle}</Text>}
         </View>}
+        {!admin && install}
         <Reveal style={{ gap: 20 }}>{children}</Reveal>
       </View>
     </ScrollView>

@@ -13,7 +13,7 @@ import { cancelReminder, scheduleReminder } from './notifications';
 import { readPresence, writePresence, type DevicePresence } from './presence-store';
 import { usePrefs } from './state';
 import { fitImage } from './fit-images';
-import { Action, Button, Card, Chips, Copy, DateBadge, Feedback, FeatureTile, Icon, Input, Kicker, RingIcon, Row, Screen, fonts, gradient, lift, radius, type IconName, type RingName, type TileColor } from './ui';
+import { Action, Button, Card, Chips, Copy, DateBadge, Feedback, FeatureTile, Icon, Input, Kicker, Reveal, RingIcon, Row, Screen, fonts, gradient, lift, radius, type IconName, type RingName, type TileColor } from './ui';
 import { memberTones } from './member-tones';
 
 export const publicPath = (resource: PublicResource, id?: string) => id ? { pathname: '/conteudo/[resource]/[id]' as const, params: { resource, id } } : { pathname: '/conteudo/[resource]' as const, params: { resource } };
@@ -108,6 +108,9 @@ export function ResourceList({ resource, embedded = false, pocketDay }: { resour
   const [selected, setSelected] = useState('Todos');
   const [search, setSearch] = useState('');
   const [q, setQ] = useState('');
+  useEffect(() => {
+    if (resource === 'notificacoes' && Platform.OS === 'web') void navigator.clearAppBadge?.().catch(() => {});
+  }, [resource]);
   useEffect(() => {
     if (resource !== 'perguntas') return;
     const timer = setTimeout(() => setQ(search.trim()), 280);
@@ -410,8 +413,7 @@ function Presence({ item }: { item: Item }) {
   if (!code) return null;
   return <Card><Kicker>HOPIOU · PRESENÇA</Kicker>
     <Copy bold>{code}</Copy>
-    {!!field(item, 'quantidadeConfirmados') && <Copy muted>{field(item, 'quantidadeConfirmados')} pessoas confirmadas</Copy>}
-    {confirmed ? <Copy bold>✓ Presença confirmada</Copy> : item.confirmacaoHabilitada === true && item.status === 'publicado' ? <>
+    {confirmed ? <Reveal><Copy bold>✓ Presença confirmada</Copy></Reveal> : item.confirmacaoHabilitada === true && item.status === 'publicado' ? <>
       {simulated && pending ? <Button label="Simular confirmação (dev)" busy={check.isPending} onPress={() => checkStatus(true)} /> :
         <Button label={pending ? 'Abrir WhatsApp novamente' : 'Confirmar pelo WhatsApp'} variant="green" icon="logo-whatsapp" busy={start.isPending} disabled={restoring || check.isPending} onPress={() => { setMsg(''); if (pending && presence) openWhatsApp(presence.url); else start.mutate(); }} />}
       {pending && presence && <Copy muted>Pedido válido até {displayDate(presence.expiraEm, true)} (horário do aparelho). Se já enviou a mensagem, aguarde a confirmação.</Copy>}

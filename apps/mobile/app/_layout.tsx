@@ -7,6 +7,7 @@ import { releaseWebFocus, router } from '../src/navigation';
 import { listenForPush, setupNotifications } from '../src/notifications';
 import { usePublicCache } from '../src/public-cache';
 import { AdminSession, Preferences, usePrefs } from '../src/state';
+import { InstallGuide } from '../src/install-hint';
 
 const client = new QueryClient({ defaultOptions: { queries: { staleTime: 30000, retry: 1 } } });
 function Navigation() {
@@ -30,5 +31,5 @@ export default function Layout() {
     return () => window.removeEventListener('popstate', releaseWebFocus, true);
   }, []);
   usePublicCache(client);
-  return <QueryClientProvider client={client}><Preferences><AdminSession><Navigation /></AdminSession></Preferences></QueryClientProvider>;
+  return <QueryClientProvider client={client}><Preferences><AdminSession><InstallGuide><Navigation /></InstallGuide></AdminSession></Preferences></QueryClientProvider>;
 }

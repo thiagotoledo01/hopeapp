@@ -76,7 +76,7 @@ test('Hope API com Auth e Firestore reais do Emulator Suite',async t=>{
     const event=await request('/admin/eventos','POST',{titulo:'Evento do emulador',descricao:'Descrição do encontro',status:'publicado',categoria:'Encontros Hope',horario:'19:30',data:'2099-06-01',local:'Local de teste',administradorId:admin.uid,confirmacaoHabilitada:true,limiteParticipantes:1},token);
     assert.equal(event.status,201,JSON.stringify(event.error??{}));
     eventCode=event.data.id;
-    assert.equal((await request(`/eventos/${eventCode}`)).data.quantidadeConfirmados,0);
+    assert.equal((await request(`/eventos/${eventCode}`)).data.quantidadeConfirmados,undefined);
     assert.equal((await request('/eventos?de=2099-06-01&ate=2099-06-30')).data.items[0].codigo,eventCode);
     assert.equal((await request('/eventos?de=2099-07-01&ate=2099-07-31')).data.items.length,0);
     assert.equal((await request('/admin/presencas','GET',undefined,token)).data.items[0].administradorId,admin.uid);
@@ -117,7 +117,7 @@ test('Hope API com Auth e Firestore reais do Emulator Suite',async t=>{
     const stored=await Promise.all(['sessoes_confirmacao_temporarias','webhooks_processados_temporarios','eventos','auditoria'].map(name=>db.collection(name).get()));
     const serialized=JSON.stringify(stored.flatMap(s=>s.docs.map(d=>[d.id,d.data()])));
     assert.ok(!serialized.includes(person)&&!serialized.includes(payloadPhone)&&!serialized.includes('wamid.fake'));
-    assert.equal((await request(`/eventos/${eventCode}`)).data.quantidadeConfirmados,1);
+    assert.equal((await request(`/eventos/${eventCode}`)).data.quantidadeConfirmados,undefined);
     const status=await Promise.all([a,b].map(v=>request('/presencas/status','POST',{referencia:v.data.referencia})));
     assert.deepEqual(status.map(v=>v.data.status).sort(),['confirmado','lotado']);
     assert.equal((await request('/presencas/status','POST',{referencia:a.data.referencia})).status,404);
